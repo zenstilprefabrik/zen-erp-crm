@@ -84,6 +84,7 @@ public final class MainActivity extends Activity {
         LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(14), dp(8), dp(14), dp(10)); nav.setBackgroundColor(Color.WHITE);
         root.addView(nav, new LinearLayout.LayoutParams(-1, -2));
         Button dial = navButton("⌘", "Numara çevir", screen == 0); dial.setOnClickListener(v -> { screen = 0; render(); }); nav.addView(dial, new LinearLayout.LayoutParams(0, dp(58), 1));
+        Button contacts = navButton("♙", "Kişiler", false); contacts.setOnClickListener(v -> pickContactNumber()); nav.addView(contacts, new LinearLayout.LayoutParams(0, dp(58), 1));
         Button recent = navButton("◷", "Son aramalar", screen == 1); recent.setOnClickListener(v -> { screen = 1; render(); }); nav.addView(recent, new LinearLayout.LayoutParams(0, dp(58), 1));
         setContentView(root);
         if (pendingCallId != null && securePrefs.getToken() == null && screen == 2) label(content, "Arama notunu kaydetmek için CRM bağlantısı kurun.", 13, 0xFF85631F, false, 0, 0);
@@ -122,8 +123,11 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == roleRequestCode) { requestCallLogPermission(); render(); }
-        else if (requestCode == contactPickerRequestCode && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            fillSelectedContact(data.getData());
+        else if (requestCode == contactPickerRequestCode) {
+            if (resultCode != RESULT_OK) return;
+            if (data != null && data.getData() != null) fillSelectedContact(data.getData());
+            else if (data != null && data.getStringExtra(Intent.EXTRA_PHONE_NUMBER) != null) setDialNumber(data.getStringExtra(Intent.EXTRA_PHONE_NUMBER), "");
+            else Toast.makeText(this, "Kişiden telefon numarası alınamadı. Başka bir numara seçmeyi deneyin.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -189,7 +193,6 @@ public final class MainActivity extends Activity {
     private void addDialpad() {
         LinearLayout card = panel(content); label(card, "Telefon", 14, 0xFF718079, true, 0, 0);
         dialField = input("Numara girin", InputType.TYPE_CLASS_PHONE); dialField.setTextSize(29); dialField.setGravity(Gravity.CENTER); dialField.setPadding(dp(8), dp(18), dp(8), dp(18)); card.addView(dialField);
-        Button chooseContact = plainButton("Kişilerden numara seç"); chooseContact.setOnClickListener(v -> pickContactNumber()); card.addView(chooseContact);
         String[][] keys = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"*", "0", "⌫"}};
         for (String[] keyRow : keys) {
             LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER); card.addView(row);
@@ -214,22 +217,64 @@ public final class MainActivity extends Activity {
     }
 
     private void launchContactPicker() {
-        try { startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), contactPickerRequestCode); }
+        try {
+            Intent picker = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+            picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(picker, contactPickerRequestCode);
+        }
         catch (Exception e) { Toast.makeText(this, "Telefonda kişi seçici açılamadı.", Toast.LENGTH_LONG).show(); }
     }
 
     private void fillSelectedContact(Uri contactUri) {
-        String number = null, name = "";
-        try (Cursor cursor = getContentResolver().query(contactUri,
-                new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME}, null, null, null)) {
+        String number = null, name = "", contactId = null;
+        try (Cursor cursor = getContentResolver().query(contactUri, null, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
-                number = cursor.getString(0);
-                name = cursor.getString(1);
+                int numberColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER);
+                int nameColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+                int contactColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID);
+                if (numberColumn >= 0) number = cursor.getString(numberColumn);
+                if (nameColumn >= 0) name = cursor.getString(nameColumn);
+                if (contactColumn >= 0) contactId = cursor.getString(contactColumn);
             }
-        } catch (SecurityException ignored) { }
-        if (number == null || number.trim().isEmpty()) {
-            Toast.makeText(this, "Seçilen kişide telefon numarası bulunamadı.", Toast.LENGTH_LONG).show(); return;
+        } catch (Exception ignored) { }
+
+        // Some OEM pickers return a contact/lookup URI instead of the selected phone row.
+        if ((number == null || number.trim().isEmpty()) && (contactId == null || contactId.isEmpty())) {
+            try (Cursor cursor = getContentResolver().query(contactUri,
+                    new String[]{ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    contactId = cursor.getString(0);
+                    name = cursor.getString(1);
+                }
+            } catch (Exception ignored) { }
         }
+
+        if (number != null && !number.trim().isEmpty()) { setDialNumber(number, name); return; }
+        if (contactId != null && !contactId.isEmpty()) {
+            java.util.ArrayList<String> numbers = new java.util.ArrayList<>();
+            java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+            try (Cursor cursor = getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL},
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID + " = ?", new String[]{contactId}, null)) {
+                if (cursor != null) while (cursor.moveToNext()) {
+                    String value = cursor.getString(0); if (value == null || value.trim().isEmpty()) continue;
+                    numbers.add(value);
+                    labels.add(ContactsContract.CommonDataKinds.Phone.getTypeLabel(this, cursor.getInt(1), cursor.getString(2)) + " · " + value);
+                }
+            } catch (Exception ignored) { }
+            if (numbers.size() == 1) { setDialNumber(numbers.get(0), name); return; }
+            if (!numbers.isEmpty()) {
+                String[] options = labels.toArray(new String[0]);
+                final String pickedName = name;
+                new AlertDialog.Builder(this).setTitle("Aranacak numarayı seçin").setItems(options, (dialog, which) -> setDialNumber(numbers.get(which), pickedName)).setNegativeButton("İptal", null).show();
+                return;
+            }
+        }
+        Toast.makeText(this, "Seçilen kişide telefon numarası bulunamadı. Başka bir kişiyi deneyin.", Toast.LENGTH_LONG).show();
+    }
+
+    private void setDialNumber(String number, String name) {
+        if (number == null || number.trim().isEmpty()) { Toast.makeText(this, "Seçilen kişide telefon numarası bulunamadı.", Toast.LENGTH_LONG).show(); return; }
         screen = 0; render();
         if (dialField != null) { dialField.setText(number); dialField.setSelection(dialField.length()); }
         Toast.makeText(this, (name == null || name.trim().isEmpty() ? "Numara" : name) + " seçildi.", Toast.LENGTH_SHORT).show();
