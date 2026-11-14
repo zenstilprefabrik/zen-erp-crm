@@ -1,6 +1,9 @@
 package com.zenstil.zencrmphone;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.telecom.Call;
 import android.telecom.VideoProfile;
@@ -12,33 +15,53 @@ import android.widget.TextView;
 
 public final class InCallActivity extends Activity {
     private LinearLayout root;
-    private TextView stateText;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         render();
     }
-
     @Override protected void onResume() { super.onResume(); render(); }
     @Override protected void onNewIntent(android.content.Intent intent) { super.onNewIntent(intent); setIntent(intent); render(); }
 
     private void render() {
-        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER); root.setPadding(32,32,32,32); root.setBackgroundColor(0xFFF7F8F5); setContentView(root);
         Call call = ZenInCallService.activeCall;
         if (call == null) { finish(); return; }
-        String handle = call.getDetails().getHandle() == null ? "Numara gizli" : call.getDetails().getHandle().getSchemeSpecificPart();
-        boolean incoming = call.getState() == Call.STATE_RINGING;
-        TextView title = new TextView(this); title.setText(incoming ? "Gelen arama" : "Telefon görüşmesi"); title.setTextSize(17); title.setTextColor(0xFF63716A); title.setGravity(Gravity.CENTER); root.addView(title);
-        TextView number = new TextView(this); number.setText(handle); number.setTextSize(30); number.setTextColor(0xFF18211D); number.setGravity(Gravity.CENTER); number.setPadding(0,20,0,12); root.addView(number);
-        stateText = new TextView(this); stateText.setText(incoming ? "Aranıyorsunuz" : call.getState() == Call.STATE_DIALING ? "Aranıyor…" : "Görüşme sürüyor"); stateText.setTextSize(16); stateText.setGravity(Gravity.CENTER); root.addView(stateText);
+        int state = call.getState(); boolean incoming = state == Call.STATE_RINGING;
+        String phone = call.getDetails().getHandle() == null ? "Gizli numara" : call.getDetails().getHandle().getSchemeSpecificPart();
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER_HORIZONTAL); root.setPadding(dp(24), dp(26), dp(24), dp(26)); root.setBackgroundColor(0xFFF7F8FA); setContentView(root);
+
+        TextView top = text(incoming ? "GELEN ARAMA" : "ZEN ERP TELEFON", 12, 0xFF727C85, true); top.setLetterSpacing(0.12f); root.addView(top);
+        LinearLayout.LayoutParams space1 = new LinearLayout.LayoutParams(1, 0, 1); root.addView(new TextView(this), space1);
+        TextView avatar = text("☎", 38, Color.WHITE, false); avatar.setGravity(Gravity.CENTER); avatar.setBackground(circle(0xFF5C7180)); root.addView(avatar, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        TextView number = text(phone, 27, 0xFF1B252C, false); number.setGravity(Gravity.CENTER); number.setPadding(0, dp(24), 0, dp(8)); root.addView(number);
+        String stateText = incoming ? "Arıyor…" : state == Call.STATE_DIALING || state == Call.STATE_CONNECTING ? "Bağlanıyor…" : state == Call.STATE_HOLDING ? "Beklemede" : "Görüşme sürüyor";
+        TextView status = text(stateText, 15, 0xFF707B83, false); status.setGravity(Gravity.CENTER); root.addView(status);
+        LinearLayout.LayoutParams space2 = new LinearLayout.LayoutParams(1, 0, 1); root.addView(new TextView(this), space2);
+
         if (incoming) {
-            Button answer = new Button(this); answer.setText("Cevapla"); answer.setAllCaps(false); answer.setOnClickListener(v -> { call.answer(VideoProfile.STATE_AUDIO_ONLY); render(); }); root.addView(answer);
-            Button decline = new Button(this); decline.setText("Reddet"); decline.setAllCaps(false); decline.setOnClickListener(v -> call.disconnect()); root.addView(decline);
+            LinearLayout actions = new LinearLayout(this); actions.setGravity(Gravity.CENTER); root.addView(actions, new LinearLayout.LayoutParams(-1, dp(94)));
+            Button reject = action("×", "Reddet", 0xFFE65555); actions.addView(reject, weightedAction()); reject.setOnClickListener(v -> call.disconnect());
+            Button answer = action("☎", "Cevapla", 0xFF28A66A); actions.addView(answer, weightedAction()); answer.setOnClickListener(v -> { call.answer(VideoProfile.STATE_AUDIO_ONLY); render(); });
         } else {
-            Button mute = new Button(this); mute.setText(ZenInCallService.muted ? "Mikrofonu aç" : "Mikrofonu sessize al"); mute.setAllCaps(false); mute.setOnClickListener(v -> { ZenInCallService.toggleMute(); render(); }); root.addView(mute);
-            Button end = new Button(this); end.setText("Görüşmeyi bitir"); end.setAllCaps(false); end.setOnClickListener(v -> call.disconnect()); root.addView(end);
+            LinearLayout tools = new LinearLayout(this); tools.setGravity(Gravity.CENTER); root.addView(tools, new LinearLayout.LayoutParams(-1, dp(90)));
+            Button mute = action(ZenInCallService.muted ? "◉" : "●", ZenInCallService.muted ? "Sessiz" : "Sessize al", 0xFFE6EBEF); mute.setTextColor(0xFF34434D); tools.addView(mute, weightedAction());
+            mute.setOnClickListener(v -> { ZenInCallService.toggleMute(); render(); });
+            Button speaker = action("◖))", "Hoparlör", 0xFFE6EBEF); speaker.setTextColor(0xFF34434D); tools.addView(speaker, weightedAction()); speaker.setOnClickListener(v -> ToastMessage("Hoparlör ayarı telefon tarafından yönetiliyor."));
+            LinearLayout.LayoutParams endParams = new LinearLayout.LayoutParams(dp(200), dp(62)); endParams.gravity = Gravity.CENTER; endParams.topMargin = dp(28);
+            Button end = action("☎", "Görüşmeyi bitir", 0xFFE65555); root.addView(end, endParams); end.setOnClickListener(v -> call.disconnect());
         }
-        TextView info = new TextView(this); info.setText("Görüşme ses kaydı yapılmaz."); info.setTextSize(13); info.setTextColor(0xFF63716A); info.setGravity(Gravity.CENTER); info.setPadding(0,24,0,0); root.addView(info);
+        LinearLayout.LayoutParams space3 = new LinearLayout.LayoutParams(1, 0, 1); root.addView(new TextView(this), space3);
+        TextView info = text("Ses kaydı yapılmaz", 12, 0xFF89939B, false); root.addView(info);
     }
+
+    private LinearLayout.LayoutParams weightedAction() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(84), 1); p.setMargins(dp(12), 0, dp(12), 0); return p; }
+    private Button action(String icon, String title, int background) {
+        Button button = new Button(this); button.setText(icon + "\n" + title); button.setTextSize(13); button.setTextColor(Color.WHITE); button.setAllCaps(false); button.setTypeface(null, Typeface.BOLD); button.setMinHeight(dp(72));
+        GradientDrawable shape = new GradientDrawable(); shape.setColor(background); shape.setCornerRadius(dp(36)); button.setBackground(shape); return button;
+    }
+    private TextView text(String value, int size, int color, boolean bold) { TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(color); if (bold) view.setTypeface(null, Typeface.BOLD); return view; }
+    private GradientDrawable circle(int color) { GradientDrawable d = new GradientDrawable(); d.setShape(GradientDrawable.OVAL); d.setColor(color); return d; }
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private void ToastMessage(String value) { android.widget.Toast.makeText(this, value, android.widget.Toast.LENGTH_SHORT).show(); }
 }
