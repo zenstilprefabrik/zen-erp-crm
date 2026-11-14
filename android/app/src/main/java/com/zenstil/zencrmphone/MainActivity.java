@@ -8,12 +8,14 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract;
 import android.telecom.TelecomManager;
 import android.text.InputType;
 import android.view.Gravity;
@@ -42,9 +44,10 @@ public final class MainActivity extends Activity {
     private EditText urlField, emailField, passwordField, dialField;
     private TextView accountStatus;
     private String pendingCallId, pendingDialNumber;
+    private boolean pendingContactPick;
     private boolean reviewOpen;
     private int screen = 1; // recent calls
-    private final int roleRequestCode = 4101, permissionRequestCode = 4102;
+    private final int roleRequestCode = 4101, permissionRequestCode = 4102, contactPickerRequestCode = 4103;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -119,6 +122,9 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == roleRequestCode) { requestCallLogPermission(); render(); }
+        else if (requestCode == contactPickerRequestCode && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            fillSelectedContact(data.getData());
+        }
     }
 
     private void requestCallLogPermission() {
@@ -149,7 +155,13 @@ public final class MainActivity extends Activity {
         if (Manifest.permission.READ_CALL_LOG.equals(permissions[0])) {
             if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) requestContactsPermission();
             if (pendingCallId != null && checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) reviewCall(pendingCallId);
-        } else if (Manifest.permission.READ_CONTACTS.equals(permissions[0])) requestNotificationPermission();
+        } else if (Manifest.permission.READ_CONTACTS.equals(permissions[0])) {
+            if (pendingContactPick) {
+                pendingContactPick = false;
+                if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) launchContactPicker();
+                else Toast.makeText(this, "Kişi seçmek için rehber izni gerekiyor.", Toast.LENGTH_LONG).show();
+            } else requestNotificationPermission();
+        }
     }
 
     private void addConnectionForm(LinearLayout parent) {
@@ -177,6 +189,7 @@ public final class MainActivity extends Activity {
     private void addDialpad() {
         LinearLayout card = panel(content); label(card, "Telefon", 14, 0xFF718079, true, 0, 0);
         dialField = input("Numara girin", InputType.TYPE_CLASS_PHONE); dialField.setTextSize(29); dialField.setGravity(Gravity.CENTER); dialField.setPadding(dp(8), dp(18), dp(8), dp(18)); card.addView(dialField);
+        Button chooseContact = plainButton("Kişilerden numara seç"); chooseContact.setOnClickListener(v -> pickContactNumber()); card.addView(chooseContact);
         String[][] keys = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"*", "0", "⌫"}};
         for (String[] keyRow : keys) {
             LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER); card.addView(row);
@@ -191,6 +204,36 @@ public final class MainActivity extends Activity {
     }
 
     private void placeCall(String phone) { TelecomManager telecom = getSystemService(TelecomManager.class); if (telecom != null) telecom.placeCall(Uri.fromParts("tel", phone, null), new Bundle()); }
+
+    private void pickContactNumber() {
+        screen = 0; render();
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingContactPick = true; requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, permissionRequestCode); return;
+        }
+        launchContactPicker();
+    }
+
+    private void launchContactPicker() {
+        try { startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), contactPickerRequestCode); }
+        catch (Exception e) { Toast.makeText(this, "Telefonda kişi seçici açılamadı.", Toast.LENGTH_LONG).show(); }
+    }
+
+    private void fillSelectedContact(Uri contactUri) {
+        String number = null, name = "";
+        try (Cursor cursor = getContentResolver().query(contactUri,
+                new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                number = cursor.getString(0);
+                name = cursor.getString(1);
+            }
+        } catch (SecurityException ignored) { }
+        if (number == null || number.trim().isEmpty()) {
+            Toast.makeText(this, "Seçilen kişide telefon numarası bulunamadı.", Toast.LENGTH_LONG).show(); return;
+        }
+        screen = 0; render();
+        if (dialField != null) { dialField.setText(number); dialField.setSelection(dialField.length()); }
+        Toast.makeText(this, (name == null || name.trim().isEmpty() ? "Numara" : name) + " seçildi.", Toast.LENGTH_SHORT).show();
+    }
 
     private void addCallLists() {
         List<CallEntry> all = CallHistory.read(this, 100);
