@@ -20,6 +20,7 @@ public final class ZenInCallService extends InCallService {
     static volatile Call activeCall;
     static volatile ZenInCallService instance;
     static volatile boolean muted;
+    static volatile boolean speakerOn;
     private final List<Call> tracked = new CopyOnWriteArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final java.util.Set<Call> finished = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
@@ -27,6 +28,7 @@ public final class ZenInCallService extends InCallService {
     @Override public void onCreate() { super.onCreate(); instance = this; }
     @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
     static void toggleMute() { ZenInCallService service = instance; if (service != null) { muted = !muted; service.setMuted(muted); } }
+    static void toggleSpeaker() { ZenInCallService service = instance; if (service != null) { speakerOn = !speakerOn; service.setAudioRoute(speakerOn ? CallAudioState.ROUTE_SPEAKER : CallAudioState.ROUTE_EARPIECE); } }
     @Override public void onMuteStateChanged(boolean isMuted) { super.onMuteStateChanged(isMuted); muted = isMuted; }
 
     @Override public void onCallAdded(Call call) {
@@ -91,5 +93,5 @@ public final class ZenInCallService extends InCallService {
         manager.notify(key, key.hashCode(), notification);
     }
 
-    @Override public void onCallAudioStateChanged(CallAudioState audioState) { super.onCallAudioStateChanged(audioState); }
+    @Override public void onCallAudioStateChanged(CallAudioState audioState) { super.onCallAudioStateChanged(audioState); muted = audioState.isMuted(); speakerOn = audioState.getRoute() == CallAudioState.ROUTE_SPEAKER; }
 }

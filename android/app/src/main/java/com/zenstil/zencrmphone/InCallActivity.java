@@ -47,7 +47,7 @@ public final class InCallActivity extends Activity {
             LinearLayout tools = new LinearLayout(this); tools.setGravity(Gravity.CENTER); root.addView(tools, new LinearLayout.LayoutParams(-1, dp(90)));
             Button mute = action(ZenInCallService.muted ? "◉" : "●", ZenInCallService.muted ? "Sessiz" : "Sessize al", 0xFFE6EBEF); mute.setTextColor(0xFF34434D); tools.addView(mute, weightedAction());
             mute.setOnClickListener(v -> { ZenInCallService.toggleMute(); render(); });
-            Button speaker = action("◖))", "Hoparlör", 0xFFE6EBEF); speaker.setTextColor(0xFF34434D); tools.addView(speaker, weightedAction()); speaker.setOnClickListener(v -> ToastMessage("Hoparlör ayarı telefon tarafından yönetiliyor."));
+            Button speaker = action("◖))", ZenInCallService.speakerOn ? "Hoparlörü kapat" : "Hoparlör", ZenInCallService.speakerOn ? 0xFFD9E9E1 : 0xFFE6EBEF); speaker.setTextColor(0xFF34434D); tools.addView(speaker, weightedAction()); speaker.setOnClickListener(v -> { ZenInCallService.toggleSpeaker(); render(); });
             LinearLayout.LayoutParams endParams = new LinearLayout.LayoutParams(dp(200), dp(62)); endParams.gravity = Gravity.CENTER; endParams.topMargin = dp(28);
             Button end = action("☎", "Görüşmeyi bitir", 0xFFE65555); root.addView(end, endParams); end.setOnClickListener(v -> call.disconnect());
         }
@@ -63,5 +63,4 @@ public final class InCallActivity extends Activity {
     private TextView text(String value, int size, int color, boolean bold) { TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(color); if (bold) view.setTypeface(null, Typeface.BOLD); return view; }
     private GradientDrawable circle(int color) { GradientDrawable d = new GradientDrawable(); d.setShape(GradientDrawable.OVAL); d.setColor(color); return d; }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
-    private void ToastMessage(String value) { android.widget.Toast.makeText(this, value, android.widget.Toast.LENGTH_SHORT).show(); }
 }
