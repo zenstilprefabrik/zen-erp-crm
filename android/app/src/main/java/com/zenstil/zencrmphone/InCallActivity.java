@@ -29,12 +29,19 @@ public final class InCallActivity extends Activity {
         if (call == null) { finish(); return; }
         int state = call.getState(); boolean incoming = state == Call.STATE_RINGING;
         String phone = call.getDetails().getHandle() == null ? "Gizli numara" : call.getDetails().getHandle().getSchemeSpecificPart();
+        String contactName = ContactLookup.displayName(this, phone);
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER_HORIZONTAL); root.setPadding(dp(24), dp(26), dp(24), dp(26)); root.setBackgroundColor(0xFFF7F8FA); setContentView(root);
 
         TextView top = text(incoming ? "GELEN ARAMA" : "ZEN ERP TELEFON", 12, 0xFF727C85, true); top.setLetterSpacing(0.12f); root.addView(top);
         LinearLayout.LayoutParams space1 = new LinearLayout.LayoutParams(1, 0, 1); root.addView(new TextView(this), space1);
         TextView avatar = text("☎", 38, Color.WHITE, false); avatar.setGravity(Gravity.CENTER); avatar.setBackground(circle(0xFF5C7180)); root.addView(avatar, new LinearLayout.LayoutParams(dp(104), dp(104)));
-        TextView number = text(phone, 27, 0xFF1B252C, false); number.setGravity(Gravity.CENTER); number.setPadding(0, dp(24), 0, dp(8)); root.addView(number);
+        TextView number;
+        if (!contactName.isEmpty()) {
+            TextView name = text(contactName, 26, 0xFF1B252C, true); name.setGravity(Gravity.CENTER); name.setPadding(0, dp(24), 0, dp(4)); root.addView(name);
+            number = text(phone, 17, 0xFF626F78, false); number.setGravity(Gravity.CENTER); number.setPadding(0, 0, 0, dp(8)); root.addView(number);
+        } else {
+            number = text(phone, 27, 0xFF1B252C, false); number.setGravity(Gravity.CENTER); number.setPadding(0, dp(24), 0, dp(8)); root.addView(number);
+        }
         String stateText = incoming ? "Arıyor…" : state == Call.STATE_DIALING || state == Call.STATE_CONNECTING ? "Bağlanıyor…" : state == Call.STATE_HOLDING ? "Beklemede" : "Görüşme sürüyor";
         TextView status = text(stateText, 15, 0xFF707B83, false); status.setGravity(Gravity.CENTER); root.addView(status);
         LinearLayout.LayoutParams space2 = new LinearLayout.LayoutParams(1, 0, 1); root.addView(new TextView(this), space2);

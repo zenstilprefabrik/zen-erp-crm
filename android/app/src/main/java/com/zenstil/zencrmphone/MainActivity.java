@@ -89,9 +89,10 @@ public final class MainActivity extends Activity {
     private void addSettings() {
         LinearLayout card = panel(content); label(card, "İzinler", 18, 0xFF17231F, true, 0, 4);
         boolean role = isDefaultDialer(); boolean callLog = checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
+        boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
         boolean notifications = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-        label(card, (role ? "✓" : "○") + "  Varsayılan telefon uygulaması\n" + (callLog ? "✓" : "○") + "  Çağrı geçmişi erişimi\n" + (notifications ? "✓" : "○") + "  Arama bildirimleri", 14, 0xFF52615B, false, 0, 10);
-        Button permission = primaryButton(role && callLog && notifications ? "İzinleri kontrol et" : "Telefon izinlerini ayarla");
+        label(card, (role ? "✓" : "○") + "  Varsayılan telefon uygulaması\n" + (callLog ? "✓" : "○") + "  Çağrı geçmişi erişimi\n" + (contacts ? "✓" : "○") + "  Rehber kişileri\n" + (notifications ? "✓" : "○") + "  Arama bildirimleri", 14, 0xFF52615B, false, 0, 10);
+        Button permission = primaryButton(role && callLog && contacts && notifications ? "İzinleri kontrol et" : "Telefon izinlerini ayarla");
         permission.setOnClickListener(v -> requestDialerRole()); card.addView(permission);
 
         LinearLayout crm = panel(content); label(crm, "CRM bağlantısı", 18, 0xFF17231F, true, 0, 4);
@@ -123,6 +124,11 @@ public final class MainActivity extends Activity {
     private void requestCallLogPermission() {
         if (!isDefaultDialer()) { Toast.makeText(this, "Önce Zen ERP Telefon’u varsayılan telefon uygulaması seçin.", Toast.LENGTH_LONG).show(); return; }
         if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG}, permissionRequestCode);
+        else requestContactsPermission();
+    }
+
+    private void requestContactsPermission() {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, permissionRequestCode);
         else requestNotificationPermission();
     }
 
@@ -139,10 +145,11 @@ public final class MainActivity extends Activity {
             else Toast.makeText(this, "Arama başlatmak için telefon izni gerekiyor.", Toast.LENGTH_LONG).show();
             return;
         }
-        if (requestCode == permissionRequestCode && checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, permissionRequestCode);
-            if (pendingCallId != null) reviewCall(pendingCallId);
-        }
+        if (requestCode != permissionRequestCode || permissions.length == 0) return;
+        if (Manifest.permission.READ_CALL_LOG.equals(permissions[0])) {
+            if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) requestContactsPermission();
+            if (pendingCallId != null && checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) reviewCall(pendingCallId);
+        } else if (Manifest.permission.READ_CONTACTS.equals(permissions[0])) requestNotificationPermission();
     }
 
     private void addConnectionForm(LinearLayout parent) {
