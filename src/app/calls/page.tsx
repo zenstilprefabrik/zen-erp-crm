@@ -1,0 +1,1 @@
+import{redirect}from"next/navigation";import{OperationsPage}from"@/components/operations-page";import{getSession}from"@/lib/auth";export default async function Page(){const user=await getSession();if(!user)redirect("/login");return <OperationsPage user={user} kind="calls"/>}
