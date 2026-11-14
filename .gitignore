@@ -21,6 +21,12 @@
 /build
 /prisma/*.db
 /storage/
+/android/.gradle/
+/android/build/
+/android/local.properties
+/android/app/build/
+/android/*.apk
+/.android-build/
 
 # misc
 .DS_Store

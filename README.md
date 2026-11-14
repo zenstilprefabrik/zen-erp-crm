@@ -23,6 +23,10 @@ Zen ERP için Türkçe müşteri ilişkileri yönetimi uygulaması.
 - Raporlar ve CRM Ayarları
 - Personel, roller, toplu müşteri devri ve hata kayıtları
 
+## Android Telefon uygulaması
+
+Android uygulaması, varsayılan telefon uygulaması olarak kurulduğunda çağrı sonrası müşteri tanıma ve görüşme notu akışını sağlar. Kurulum ve CRM bağlantısı için [Android yönergelerine](android/README.md) bakın. GitHub Actions her ana dal güncellemesinde kurulabilir APK üretir.
+
 Veri değişiklikleri firma kimliğiyle sınırlandırılır. Müşteri silme yerine arşivlenir. Yedekleme için uygulamayı durdurup `prisma/dev.db` ve `storage/customers` içeriğini güvenli bir yedek konumuna kopyalayın.
 
 ## Geliştirici komutları

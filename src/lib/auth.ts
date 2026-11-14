@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { db } from "@/lib/db";
 
 const COOKIE = "zen_crm_session";
@@ -11,15 +12,20 @@ const secret = () => {
 
 export type SessionUser = { id: string; tenantId: string; role: string; name: string; email: string };
 
-export async function createSession(user: SessionUser) {
-  const token = await new SignJWT({ tenantId: user.tenantId, role: user.role, name: user.name, email: user.email })
+export async function createAccessToken(user: SessionUser) {
+  return new SignJWT({ tenantId: user.tenantId, role: user.role, name: user.name, email: user.email })
     .setProtectedHeader({ alg: "HS256" }).setSubject(user.id).setIssuedAt().setExpirationTime("12h").sign(secret());
+}
+
+export async function createSession(user: SessionUser) {
+  const token = await createAccessToken(user);
   const store = await cookies();
   store.set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12 });
 }
 
 export async function getSession(): Promise<SessionUser | null> {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const authorization = (await headers()).get("authorization");
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1] || (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
