@@ -259,7 +259,7 @@ public final class MainActivity extends Activity {
                 if (cursor != null) while (cursor.moveToNext()) {
                     String value = cursor.getString(0); if (value == null || value.trim().isEmpty()) continue;
                     numbers.add(value);
-                    labels.add(ContactsContract.CommonDataKinds.Phone.getTypeLabel(this, cursor.getInt(1), cursor.getString(2)) + " · " + value);
+                    labels.add(ContactsContract.CommonDataKinds.Phone.getTypeLabel(getResources(), cursor.getInt(1), cursor.getString(2)) + " · " + value);
                 }
             } catch (Exception ignored) { }
             if (numbers.size() == 1) { setDialNumber(numbers.get(0), name); return; }
