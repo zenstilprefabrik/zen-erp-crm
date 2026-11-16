@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 
 export default function LoginPage() {
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
@@ -12,5 +13,5 @@ export default function LoginPage() {
     if (!response.ok) { setError(result.message || "Giriş yapılamadı."); setBusy(false); return; }
     window.location.href = "/";
   }
-  return <main className="auth-page"><div className="auth-card"><div className="auth-brand"><span className="brand-mark">Z</span><div><b>ZEN ERP</b><small>Müşteri ilişkileri yönetimi</small></div></div><div className="eyebrow">Hoş geldiniz</div><h1>Hesabınıza giriş yapın</h1><p>Müşteri ilişkilerinizi tek merkezden takip edin.</p><form onSubmit={submit} className="auth-form"><label>E-posta<input name="email" type="email" required autoComplete="username" placeholder="ornek@firma.com" /></label><label>Parola<input name="password" type="password" required autoComplete="current-password" placeholder="Parolanız" /></label>{error && <div className="form-error">{error}</div>}<button className="button button-primary auth-submit" disabled={busy}>{busy ? "Giriş yapılıyor…" : "Giriş yap"}</button></form><div className="auth-note">Parolanızı mı unuttunuz? Firma yöneticinizle iletişime geçin.</div></div></main>;
+  return <main className="auth-page"><div className="auth-card"><div className="auth-brand"><span className="brand-mark">Z</span><div><b>ZEN ERP</b><small>Müşteri ilişkileri yönetimi</small></div></div><div className="eyebrow">Hoş geldiniz</div><h1>Hesabınıza giriş yapın</h1><p>Müşteri ilişkilerinizi tek merkezden takip edin.</p><form onSubmit={submit} className="auth-form"><label>E-posta<input name="email" type="email" required autoComplete="username" placeholder="ornek@firma.com" /></label><label>Parola<input name="password" type="password" required autoComplete="current-password" placeholder="Parolanız" /></label>{error && <div className="form-error">{error}</div>}<button className="button button-primary auth-submit" disabled={busy}>{busy ? "Giriş yapılıyor…" : "Giriş yap"}</button></form><div className="auth-note">Parolanızı mı unuttunuz? Firma yöneticinizle iletişime geçin.</div><Link className="super-login-link" href="/super-admin/login">Super Admin girişi</Link></div></main>;
 }

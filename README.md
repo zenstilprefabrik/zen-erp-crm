@@ -22,6 +22,11 @@ Zen ERP için Türkçe müşteri ilişkileri yönetimi uygulaması.
 - Müşteri Dışı Aramalar
 - Raporlar ve CRM Ayarları
 - Personel, roller, toplu müşteri devri ve hata kayıtları
+- Ayrı Super Admin paneli ile firmaları ve firma erişimlerini yönetme
+
+## Super Admin kurulumu
+
+Super Admin, firma yöneticisi hesabından ayrıdır. İlk çalıştırmada `.env` dosyası oluşturulduktan sonra CRM sunucusunu durdurup proje klasöründe `npm run superadmin:create` komutunu çalıştırın. İsim, e-posta ve parolayı terminalde girin; parola ekranda gösterilmez. CRM’i yeniden başlatıp `/super-admin/login` adresinden giriş yapın. Panelden firmaları ve ilk firma yöneticisi hesabını oluşturabilir, firmaların erişimini durdurup yeniden açabilirsiniz.
 
 ## Android Telefon uygulaması
 

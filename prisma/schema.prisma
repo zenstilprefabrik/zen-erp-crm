@@ -11,6 +11,7 @@ model Tenant {
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
+  active    Boolean  @default(true)
   createdAt DateTime @default(now())
   users     User[]
   customers Customer[]
@@ -24,6 +25,17 @@ model Tenant {
   errors    SystemError[]
   taskNotes TaskNote[]
   @@index([createdAt])
+}
+
+model SuperAdmin {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@index([active, email])
 }
 
 model User {
