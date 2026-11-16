@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Building2, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, MessagesSquare, Plus, Users } from "lucide-react";
+import { ArrowUpRight, Building2, CalendarDays, CircleDollarSign, Clock3, MessagesSquare, Plus, Users } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import type { SessionUser } from "@/lib/auth";
 
@@ -26,23 +26,13 @@ export function Dashboard({ user }: { user: SessionUser }) {
   const [data,setData]=useState<Summary|null>(null); const [error,setError]=useState("");
   useEffect(()=>{fetch("/api/summary").then(async r=>{if(!r.ok)throw new Error("Özet bilgileri alınamadı.");return r.json()}).then(setData).catch(e=>setError(e.message));},[]);
   const metric=data?.metrics;
-  return <AppShell user={user} title="Genel Bakış"><div className="page-heading"><div><div className="eyebrow">Cumartesi · Müşteri ilişkileri</div><h1 className="page-title">Günaydın, {user.name.split(" ")[0]}</h1><p className="page-subtitle">Müşteri ilişkilerinizde bugün neler oluyor, birlikte bakalım.</p></div><div className="heading-actions"><Link href="/customers" className="button"><Users size={15}/>Müşteriler</Link><Link href="/customers?new=1" className="button button-primary"><Plus size={15}/>Yeni müşteri</Link></div></div>
+  return <AppShell user={user} title="Genel Bakış"><div className="page-heading"><div><div className="eyebrow">Zen ERP · Müşteri takibi</div><h1 className="page-title">Merhaba, {user.name.split(" ")[0]}</h1><p className="page-subtitle">Müşterileriniz ve bugünkü iş planınız tek bakışta.</p></div><div className="heading-actions"><Link href="/customers" className="button"><Users size={15}/>Müşteriler</Link><Link href="/customers?new=1" className="button button-primary"><Plus size={15}/>Yeni müşteri</Link></div></div>
     {error&&<div className="notice-error">{error}</div>}
-    <section className="metrics">
-      <Metric label="Toplam müşteri" value={metric?.totalCustomers} foot="Tüm müşteri kayıtları" icon={<Building2 size={16}/>} />
-      <Metric label="Aktif müşteri" value={metric?.activeCustomers} foot="Pasif olmayan kayıtlar" icon={<Users size={16}/>} accent="blue" />
-      <Metric label="Bu ay eklenen" value={metric?.newThisMonth} foot="Yeni müşteri kaydı" icon={<Users size={16}/>} accent="purple" />
+    <section className="metrics dashboard-metrics">
+      <Metric label="Toplam müşteri" value={metric?.totalCustomers} foot={`${metric?.activeCustomers??"—"} aktif müşteri`} icon={<Building2 size={16}/>} />
       <Metric label="Bugünkü görüşmeler" value={metric?.todayMeetings} foot={`${metric?.monthMeetings??"—"} görüşme bu ay`} icon={<MessagesSquare size={16}/>} accent="blue" />
-    </section>
-    <section className="metrics secondary-metrics">
-      <Metric label="Bu ay görüşmeler" value={metric?.monthMeetings} foot="Kaydedilen müşteri görüşmesi" icon={<MessagesSquare size={16}/>} accent="purple" />
-      <Metric label="Bugün yapılacak işler" value={metric?.todayTasks} foot="Takip planı" icon={<CalendarDays size={16}/>} />
       <Metric label="Geciken takip" value={metric?.overdueTasks} foot="Tamamlanmamış görev" icon={<Clock3 size={16}/>} accent="amber" warn={!!metric?.overdueTasks} />
       <Metric label="Bekleyen teklifler" value={metric?.pendingOffers} foot="Müşteri yanıtı bekleniyor" icon={<CircleDollarSign size={16}/>} />
-      <Metric label="Olumlu sonuçlanan" value={metric?.wonOffers} foot="Olumlu olarak işaretlendi" icon={<CheckCircle2 size={16}/>} accent="blue" />
-      <Metric label="Olumsuz sonuçlanan" value={metric?.lostOffers} foot="Olumsuz olarak işaretlendi" icon={<CircleDollarSign size={16}/>} accent="amber" />
-      <Metric label="Siparişe dönüşen" value={metric?.orderedOffers} foot="Teklif takibi" icon={<ArrowUpRight size={16}/>} accent="purple" />
-      <Metric label="Teklif dönüşümü" value={metric?`${metric.conversionRate}%`:undefined} foot="Sonuçlanan teklifler içinde" icon={<CircleDollarSign size={16}/>} accent="amber" />
     </section>
     <section className="grid-main"><article className="panel"><div className="panel-header"><div><h2 className="panel-title">Müşteri kazanımı</h2><div className="panel-hint">Son 6 ayda eklenen yeni müşteriler</div></div><div className="chart-legend"><span><i className="legend-dot"/>Yeni müşteriler</span><Link href="/reports" className="panel-link">Raporlar <ArrowUpRight size={12}/></Link></div></div>{data?<TrendChart data={data.trend}/>:<div className="chart-loading">Veriler yükleniyor…</div>}</article>
       <article className="panel"><div className="panel-header"><div><h2 className="panel-title">Yaklaşan görüşmeler</h2><div className="panel-hint">Planlanan müşteri temasları</div></div><Link href="/meetings" className="panel-link">Tümünü gör</Link></div><div className="activity-list">{!data?<div className="compact-empty">Yükleniyor…</div>:data.upcomingMeetings.length?data.upcomingMeetings.slice(0,4).map((item)=><div className="activity-row" key={item.id}><div className="activity-date">{date(item.happenedAt,{day:"2-digit",month:"short"})}</div><div className="activity-marker"><CalendarDays size={14}/></div><div className="activity-copy"><div className="activity-title">{item.customer.name}</div><div className="activity-sub">{item.subject||item.type}</div></div><div className="activity-time">{new Date(item.happenedAt).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</div></div>):<EmptyMini title="Planlanmış görüşme yok" description="Yeni görüşmeler takviminizde görünür."/>}</div></article></section>
