@@ -1,4 +1,4 @@
-package com.zenstil.zencrmphone;
+package com.zenstil.zenphone;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -59,7 +59,8 @@ public final class ZenInCallService extends InCallService {
             for (CallEntry entry : CallHistory.read(this, 100)) {
                 if (CallHistory.normalized(entry.number).equals(CallHistory.normalized(number)) && entry.date >= minTime) { found = entry; break; }
             }
-            if (found != null) promptAfterCall(found);
+            if (found != null && !found.outgoing() && CallHistory.normalized(found.number).length() >= 7
+                    && (found.cachedName == null || found.cachedName.trim().isEmpty())) promptAfterCall(found);
         }, 2200L);
     }
 

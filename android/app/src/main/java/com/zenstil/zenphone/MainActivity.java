@@ -1,4 +1,4 @@
-package com.zenstil.zencrmphone;
+package com.zenstil.zenphone;
 
 import android.Manifest;
 import android.app.Activity;
@@ -82,7 +82,7 @@ public final class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xFFF8F9FA);
         LinearLayout toolbar = new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL); toolbar.setPadding(dp(20), dp(12), dp(16), dp(10)); root.addView(toolbar);
         LinearLayout brand = new LinearLayout(this); brand.setOrientation(LinearLayout.VERTICAL); toolbar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        label(brand, "ZEN ERP TELEFON", 11, 0xFF5F6368, true, 0, 2);
+        label(brand, "ZEN TELEFON", 11, 0xFF5F6368, true, 0, 2);
         String title = screen == 0 ? "Arama" : screen == 1 ? "Rehber" : screen == 2 ? "Arama geçmişi" : "Ayarlar";
         label(brand, title, 25, 0xFF202124, true, 0, 0);
         Button settings = iconButton("⚙"); settings.setContentDescription("Ayarlar"); settings.setOnClickListener(v -> { screen = 3; render(); }); toolbar.addView(settings);
@@ -104,9 +104,10 @@ public final class MainActivity extends Activity {
         LinearLayout card = panel(content); label(card, "İzinler", 18, 0xFF17231F, true, 0, 4);
         boolean role = isDefaultDialer(); boolean callLog = checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
         boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+        boolean writeContacts = checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED;
         boolean notifications = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-        label(card, (role ? "✓" : "○") + "  Varsayılan telefon uygulaması\n" + (callLog ? "✓" : "○") + "  Çağrı geçmişi erişimi\n" + (contacts ? "✓" : "○") + "  Rehber kişileri\n" + (notifications ? "✓" : "○") + "  Arama bildirimleri", 14, 0xFF52615B, false, 0, 10);
-        Button permission = primaryButton(role && callLog && contacts && notifications ? "İzinleri kontrol et" : "Telefon izinlerini ayarla");
+        label(card, (role ? "✓" : "○") + "  Varsayılan telefon uygulaması\n" + (callLog ? "✓" : "○") + "  Çağrı geçmişi erişimi\n" + (contacts ? "✓" : "○") + "  Rehber kişileri\n" + (writeContacts ? "✓" : "○") + "  Rehbere müşteri kaydetme\n" + (notifications ? "✓" : "○") + "  Arama bildirimleri", 14, 0xFF52615B, false, 0, 10);
+        Button permission = primaryButton(role && callLog && contacts && writeContacts && notifications ? "İzinleri kontrol et" : "Telefon izinlerini ayarla");
         permission.setOnClickListener(v -> requestDialerRole()); card.addView(permission);
 
         LinearLayout crm = panel(content); label(crm, "CRM bağlantısı", 18, 0xFF17231F, true, 0, 4);
@@ -142,13 +143,18 @@ public final class MainActivity extends Activity {
     }
 
     private void requestCallLogPermission() {
-        if (!isDefaultDialer()) { Toast.makeText(this, "Önce Zen ERP Telefon’u varsayılan telefon uygulaması seçin.", Toast.LENGTH_LONG).show(); return; }
+        if (!isDefaultDialer()) { Toast.makeText(this, "Önce Zen Telefon’u varsayılan telefon uygulaması seçin.", Toast.LENGTH_LONG).show(); return; }
         if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG}, permissionRequestCode);
         else requestContactsPermission();
     }
 
     private void requestContactsPermission() {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, permissionRequestCode);
+        else requestWriteContactsPermission();
+    }
+
+    private void requestWriteContactsPermission() {
+        if (checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.WRITE_CONTACTS}, permissionRequestCode);
         else requestNotificationPermission();
     }
 
@@ -174,7 +180,10 @@ public final class MainActivity extends Activity {
                 pendingContactPick = false;
                 if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) launchContactPicker();
                 else Toast.makeText(this, "Kişi seçmek için rehber izni gerekiyor.", Toast.LENGTH_LONG).show();
-            } else requestNotificationPermission();
+            } else requestWriteContactsPermission();
+        } else if (Manifest.permission.WRITE_CONTACTS.equals(permissions[0])) {
+            if (pendingCallId != null && checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED) reviewCall(pendingCallId);
+            else requestNotificationPermission();
         }
     }
 
@@ -466,22 +475,46 @@ public final class MainActivity extends Activity {
     }
 
     private void showUnknownNumber(CallEntry call) {
-        new AlertDialog.Builder(this).setTitle("CRM’de bulunmayan numara").setMessage(call.number + " numarası CRM’de kayıtlı değil. Bu müşteri miydi?").setPositiveButton("Evet, müşteri", (d,w) -> showCustomerForm(call)).setNegativeButton("Hayır, kapat", (d,w) -> { localStore.mark(this, call.id, false); pendingCallId = null; render(); }).show();
+        new AlertDialog.Builder(this).setTitle("Yeni müşteri mi?").setMessage(call.number + " numarası rehberinizde ve CRM’de kayıtlı değil. Bu gelen arama yeni bir müşteriden mi geldi?").setPositiveButton("Yeni müşteri", (d,w) -> showCustomerForm(call)).setNegativeButton("Hayır, müşteri araması değil", (d,w) -> { localStore.mark(this, call.id, false); pendingCallId = null; render(); }).show();
     }
 
     private void showCustomerForm(CallEntry call) {
+        if (checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingCallId = call.id;
+            requestPermissions(new String[]{Manifest.permission.WRITE_CONTACTS}, permissionRequestCode);
+            return;
+        }
         LinearLayout form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(8), dp(4), dp(8), 0);
-        EditText name = input("Firma / müşteri adı *", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); form.addView(name);
-        EditText contact = input("Yetkili kişi", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS); form.addView(contact);
-        EditText email = input("E-posta (isteğe bağlı)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); form.addView(email);
-        EditText city = input("Şehir (isteğe bağlı)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS); form.addView(city);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Yeni müşteri kaydı").setView(form).setPositiveButton("Müşteriyi kaydet", null).setNegativeButton("Vazgeç", (d,w) -> showUnknownNumber(call)).create();
+        android.widget.Spinner kind = new android.widget.Spinner(this);
+        kind.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Şahıs müşterisi", "Firma"})); form.addView(kind);
+        EditText first = input("Ad *", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS); form.addView(first);
+        EditText last = input("Soyad *", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS); form.addView(last);
+        EditText company = input("Firma adı *", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); form.addView(company); company.setVisibility(View.GONE);
+        EditText contact = input("Yetkili kişi (isteğe bağlı)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS); form.addView(contact);
+        EditText notes = input("Görüşme notu *", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); notes.setMinLines(3); notes.setGravity(Gravity.TOP | Gravity.START); form.addView(notes);
+        kind.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() { public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { boolean firm = pos == 1; first.setVisibility(firm ? View.GONE : View.VISIBLE); last.setVisibility(firm ? View.GONE : View.VISIBLE); company.setVisibility(firm ? View.VISIBLE : View.GONE); } public void onNothingSelected(android.widget.AdapterView<?> p) {} });
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Yeni müşteri").setView(form).setPositiveButton("Kaydet", null).setNegativeButton("Vazgeç", (d,w) -> showUnknownNumber(call)).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String customerName = name.getText().toString().trim(); if (customerName.length() < 2) { name.setError("Müşteri adı en az 2 karakter olmalı."); return; }
+            boolean firm = kind.getSelectedItemPosition() == 1;
+            String customerName = firm ? company.getText().toString().trim() : (first.getText().toString().trim() + " " + last.getText().toString().trim()).trim();
+            if ((!firm && (first.getText().toString().trim().isEmpty() || last.getText().toString().trim().isEmpty())) || (firm && customerName.length() < 2)) { (firm ? company : first).setError("Bu alan zorunludur."); return; }
+            String note = notes.getText().toString().trim(); if (call.answered() && note.isEmpty()) { notes.setError("Görüşme notunu yazın."); return; }
             dialog.dismiss(); reviewOpen = true;
-            worker.execute(() -> { try { JSONObject created = api.createCustomer(customerName, contact.getText().toString(), call.number, email.getText().toString(), city.getText().toString()); runOnUiThread(() -> { reviewOpen = false; localStore.mark(this, call.id, true); askForNote(call, created.optString("id"), customerName); }); }
+            worker.execute(() -> { try { api.createCustomerCall(customerName, firm ? "FIRMA" : "SAHIS", contact.getText().toString(), call, note); runOnUiThread(() -> { boolean savedToContacts = saveLocalContact(call.number, customerName, firm); reviewOpen = false; localStore.mark(this, call.id, true); pendingCallId = null; Toast.makeText(this, savedToContacts ? "Müşteri CRM’e ve rehbere kaydedildi." : "Müşteri CRM’e kaydedildi; rehber kaydı eklenemedi.", Toast.LENGTH_LONG).show(); render(); }); }
                 catch (Exception e) { runOnUiThread(() -> { reviewOpen = false; new AlertDialog.Builder(this).setTitle("Müşteri kaydedilemedi").setMessage(message(e)).setPositiveButton("Tekrar dene", (dd,ww) -> showCustomerForm(call)).setNegativeButton("Kapat", null).show(); }); } });
         })); dialog.show();
+    }
+
+    private boolean saveLocalContact(String phone, String name, boolean firm) {
+        try {
+            android.content.ContentProviderOperation.Builder raw = android.content.ContentProviderOperation.newInsert(android.provider.ContactsContract.RawContacts.CONTENT_URI).withValue(android.provider.ContactsContract.RawContacts.ACCOUNT_TYPE, null).withValue(android.provider.ContactsContract.RawContacts.ACCOUNT_NAME, null);
+            ArrayList<android.content.ContentProviderOperation> ops = new ArrayList<>(); ops.add(raw.build());
+            ops.add(android.content.ContentProviderOperation.newInsert(android.provider.ContactsContract.Data.CONTENT_URI).withValueBackReference(android.provider.ContactsContract.Data.RAW_CONTACT_ID, 0).withValue(android.provider.ContactsContract.Data.MIMETYPE, android.provider.ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE).withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name).build());
+            ops.add(android.content.ContentProviderOperation.newInsert(android.provider.ContactsContract.Data.CONTENT_URI).withValueBackReference(android.provider.ContactsContract.Data.RAW_CONTACT_ID, 0).withValue(android.provider.ContactsContract.Data.MIMETYPE, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE).withValue(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER, phone).withValue(android.provider.ContactsContract.CommonDataKinds.Phone.TYPE, android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE).build());
+            if (firm) ops.add(android.content.ContentProviderOperation.newInsert(android.provider.ContactsContract.Data.CONTENT_URI).withValueBackReference(android.provider.ContactsContract.Data.RAW_CONTACT_ID, 0).withValue(android.provider.ContactsContract.Data.MIMETYPE, android.provider.ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE).withValue(android.provider.ContactsContract.CommonDataKinds.Organization.COMPANY, name).build());
+            getContentResolver().applyBatch(android.provider.ContactsContract.AUTHORITY, ops);
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     private void askForNote(CallEntry call, String customerId, String customerName) {

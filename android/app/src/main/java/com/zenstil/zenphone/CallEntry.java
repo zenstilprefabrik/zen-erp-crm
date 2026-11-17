@@ -1,4 +1,4 @@
-package com.zenstil.zencrmphone;
+package com.zenstil.zenphone;
 
 final class CallEntry {
     final String id;

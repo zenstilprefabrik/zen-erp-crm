@@ -1,4 +1,4 @@
-package com.zenstil.zencrmphone;
+package com.zenstil.zenphone;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

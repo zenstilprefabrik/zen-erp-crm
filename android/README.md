@@ -1,22 +1,20 @@
-# Zen ERP Telefon — Android uygulaması
+# Zen Telefon
 
-Bu uygulama Android’in varsayılan telefon uygulaması rolüyle çalışır. Arama ekranı, numara çevirme, gelen aramayı cevaplama/reddetme ve görüşmeyi bitirme işlevleri vardır. Ses kaydı ve mikrofon izni kullanılmaz.
+Zen Telefon, Android’in varsayılan telefon uygulaması olarak çalışacak yeni bir uygulamadır. Arama, rehber araması ve arama geçmişi alt menüde üç sekme olarak yer alır. Gelen ve giden arama ekranı sistemin telefon arama servisiyle çalışır. Uygulama ses kaydı yapmaz.
 
-## Telefonda ilk kurulum
+## İlk kurulum
 
-1. `ZenERP-Telefon.apk` dosyasını Redmi Note 14’e aktarın ve yükleyin.
-2. Uygulamayı açıp Android sorusunda **Zen ERP Telefon’u varsayılan telefon uygulaması** seçin.
-3. Çağrı geçmişi ve bildirim izinlerini verin.
-4. CRM adresini girip satış temsilcisi hesabınızla bağlanın.
+1. `ZenTelefon.apk` dosyasını telefona yükleyin.
+2. Uygulamayı açın ve istendiğinde varsayılan telefon uygulaması olarak Zen Telefon’u seçin.
+3. Ayarlar’dan arama geçmişi, kişiler, rehbere yazma ve bildirim izinlerini verin.
+4. Ayarlar’da CRM adresini ve satış temsilcisi giriş bilgilerini girin. Aynı Wi-Fi ağındaki CRM sunucusuna bağlanırken bilgisayarın yerel IP adresini kullanın; `localhost` telefonda çalışmaz.
 
-Arama bittiğinde CRM’de bulunan müşteri için not kaydetme veya cevapsız aramaya geri dönüş görevi seçenekleri gösterilir. Numara CRM’de yoksa “Bu müşteri miydi?” sorusu açılır. “Müşteri değil” seçimi numarayı CRM’e göndermez; yalnızca telefondaki **Müşteri dışı aramalar** listesinde gösterir. Müşteri seçilirse CRM müşteri kartı açılır; yeni kaydı temsilcinin bilgileriyle tamamlaması istenir. Müşterinin başka bir satış temsilcisine atanmış olması halinde not o temsilciye bildirilir.
+CRM’de ve rehberde bulunmayan bir numaradan gelen arama tamamlanınca kullanıcıya bu aramanın yeni müşteri olup olmadığı sorulur. “Müşteri değil” seçilirse numara CRM’e gönderilmez. Yeni müşteride şahıs adı/soyadı veya firma bilgisiyle görüşme notu CRM’e kaydedilir ve numara telefon rehberine eklenir. CRM’de numara zaten varsa tekrar müşteri oluşturulmaz; mevcut müşteri/sorumlu bilgisi gösterilir.
 
 ## CRM bağlantısı
 
-Uygulama CRM’e HTTPS üzerinden bağlanır. Şirket ağı içinde geçici kullanım için özel yerel IP adresine HTTP de kabul edilir; telefon ve CRM bilgisayarı aynı Wi-Fi’da olmalıdır. HTTP bağlantısında kullanıcı adı, parola ve CRM verileri yerel ağ üzerinden şifrelenmeden taşınabilir. İnternet üzerinden kullanımda HTTPS adresi kullanın.
-
-Uygulama şu API işlemlerini kullanır: `/api/mobile/login`, `/api/mobile/customer`, `/api/mobile/calls` ve müşteri oluşturmak için `/api/customers`.
+Uygulama `/api/mobile/login`, `/api/mobile/customer` ve `/api/mobile/calls` uç noktalarını kullanır. Yeni müşteri ve ilk görüşme notu aynı istekte `/api/mobile/customer` adresine gönderilir. Yerel IP üzerinde HTTP yalnızca şirket ağı için kullanılabilir; herkese açık sunucuya bağlanırken HTTPS kullanın.
 
 ## APK derleme
 
-`Build APK.bat`, JDK 17+, Android SDK 36 ve Gradle Wrapper gerektirir. Derleme başarılı olunca APK bu klasörde `ZenERP-Telefon.apk` adıyla oluşur. `READ_CALL_LOG` kısıtlı bir Android iznidir; Android’in varsayılan telefon uygulaması rolü istenmeden bu izne başvurulmaz.
+`Build APK.bat`, JDK 17, Android SDK 36 ve Gradle Wrapper kullanır. Başarılı derlemede APK `android/ZenTelefon.apk` konumuna kopyalanır.

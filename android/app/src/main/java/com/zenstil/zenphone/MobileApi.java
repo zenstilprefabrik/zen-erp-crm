@@ -1,4 +1,4 @@
-package com.zenstil.zencrmphone;
+package com.zenstil.zenphone;
 
 import android.content.Context;
 
@@ -44,6 +44,12 @@ final class MobileApi {
     JSONObject createCustomer(String name, String contact, String phone, String email, String city) throws Exception {
         JSONObject body = new JSONObject().put("name", name.trim()).put("type", "FIRMA").put("contactName", contact.trim()).put("phone", phone).put("email", email.trim()).put("city", city.trim()).put("category", "POTANSIYEL").put("status", "GORUSULUYOR");
         return request(prefs.getUrl(), "/api/customers", token(), body).getJSONObject("customer");
+    }
+    JSONObject createCustomerCall(String name, String type, String contact, CallEntry call, String notes) throws Exception {
+        JSONObject body = new JSONObject().put("name", name.trim()).put("type", type).put("contactName", contact.trim())
+                .put("phone", call.number).put("notes", notes.trim()).put("happenedAt", java.time.Instant.ofEpochMilli(call.date).toString())
+                .put("answered", call.answered()).put("durationSeconds", call.durationSeconds);
+        return request(prefs.getUrl(), "/api/mobile/customer", token(), body);
     }
     JSONObject saveCall(String customerId, CallEntry call, String notes, boolean followUp) throws Exception {
         JSONObject body = new JSONObject().put("customerId", customerId).put("phone", call.number).put("happenedAt", java.time.Instant.ofEpochMilli(call.date).toString()).put("direction", call.outgoing() ? "GIDEN" : "GELEN").put("answered", call.answered()).put("durationSeconds", call.durationSeconds).put("createFollowUp", followUp);
