@@ -18,6 +18,8 @@ model Tenant {
   meetings  Meeting[]
   tasks     Task[]
   offers    Offer[]
+  orders    SalesOrder[]
+  productionJobs ProductionJob[]
   calls     CallLog[]
   files     CustomerFile[]
   audits    AuditLog[]
@@ -53,6 +55,8 @@ model User {
   tasks        Task[]    @relation("TaskAssignee")
   createdTasks Task[]    @relation("TaskCreator")
   offers       Offer[]
+  salesOrders  SalesOrder[]
+  productionAssigned ProductionJob[] @relation("ProductionAssignee")
   calls        CallLog[]
   files        CustomerFile[]
   audits       AuditLog[]
@@ -96,6 +100,7 @@ model Customer {
   meetings        Meeting[]
   tasks           Task[]
   offers          Offer[]
+  orders           SalesOrder[]
   files           CustomerFile[]
   @@unique([tenantId, code])
   @@index([tenantId, name])
@@ -173,11 +178,71 @@ model Offer {
   customer       Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
   user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   @@unique([tenantId, number])
+  salesOrder     SalesOrder?
   @@unique([tenantId, linkedOrderId])
   @@index([tenantId, status, date])
   @@index([tenantId, customerId])
 }
 
+model SalesOrder {
+  id          String   @id @default(cuid())
+  tenantId    String
+  customerId  String
+  userId      String
+  offerId     String?  @unique
+  number      String
+  orderDate   DateTime
+  dueDate     DateTime?
+  status      String   @default("ONAYLANDI")
+  notes       String?
+  amount      Float
+  currency    String   @default("TRY")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  offer       Offer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  items       SalesOrderItem[]
+  production  ProductionJob?
+  @@unique([tenantId, number])
+  @@index([tenantId, status, orderDate])
+  @@index([tenantId, customerId])
+}
+
+model SalesOrderItem {
+  id          String @id @default(cuid())
+  orderId     String
+  name        String
+  description String?
+  quantity    Float
+  unit        String @default("Adet")
+  unitPrice   Float
+  total       Float
+  order       SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@index([orderId])
+}
+
+model ProductionJob {
+  id             String   @id @default(cuid())
+  tenantId       String
+  orderId        String   @unique
+  assignedToId   String?
+  number         String
+  status         String   @default("PLANLANDI")
+  plannedStartAt DateTime?
+  plannedEndAt   DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order          SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  assignedTo     User?    @relation("ProductionAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  @@unique([tenantId, number])
+  @@index([tenantId, status, plannedStartAt])
+}
 model TaskNote {
   id        String   @id @default(cuid())
   tenantId  String

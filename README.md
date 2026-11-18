@@ -19,6 +19,7 @@ Zen ERP için Türkçe müşteri ilişkileri yönetimi uygulaması.
 
 - Genel Bakış, Müşteriler ve müşteri kartları
 - Görüşmeler, Yapılacak İşler ve Teklif Takibi
+- Siparişler ve Üretim: olumlu teklifler siparişe dönüştürülür; sipariş kalemleri üretim planına bağlanır ve planlama, hazırlık, üretim, kalite kontrol ve teslim aşamalarında izlenir
 - Müşteri Dışı Aramalar
 - Raporlar ve CRM Ayarları
 - Personel, roller, toplu müşteri devri ve hata kayıtları
@@ -43,5 +44,7 @@ Veri değişiklikleri firma kimliğiyle sınırlandırılır. Müşteri silme ye
 - `npm run db:migrate` — geliştirme veritabanına migration oluşturur ve uygular
 - `npm run db:setup` — mevcut migration'ları uygular
 - `npm run db:studio` — veritabanı kayıtlarını görsel olarak inceleme aracı
+
+Sipariş ve üretim modüllerini mevcut bir ortama dağıtırken uygulamayı yeniden başlatmadan önce `npm run db:setup` komutuyla yeni migration'ları uygulayın. Yeni migration yalnızca sipariş, sipariş kalemi ve üretim tablolarını ekler.
 
 Uygulama Node.js sunucusu gerektirir. Standart statik PHP hosting/cPanel planında tek başına çalışmaz. Canlıya açmadan önce HTTPS, PostgreSQL'e geçiş, merkezi yedekleme, dosya zararlı yazılım taraması ve e-posta bildirim ayarları tamamlanmalıdır.

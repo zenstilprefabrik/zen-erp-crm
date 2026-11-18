@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Bell, CalendarDays, ChartNoAxesCombined, CheckSquare, FileText, LayoutDashboard, LogOut, Menu, MessagesSquare, Search, Settings, Users, X } from "lucide-react";
+import { Bell, CalendarDays, ChartNoAxesCombined, CheckSquare, Factory, FileText, LayoutDashboard, LogOut, Menu, MessagesSquare, PackageCheck, Search, Settings, Users, X } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 
 const nav = [
-  { label: "Genel Bakış", href: "/", icon: LayoutDashboard }, { label: "Müşteriler", href: "/customers", icon: Users }, { label: "Görüşmeler", href: "/meetings", icon: MessagesSquare }, { label: "Yapılacak İşler", href: "/tasks", icon: CheckSquare }, { label: "Teklif Takibi", href: "/offers", icon: FileText },
+  { label: "Genel Bakış", href: "/", icon: LayoutDashboard }, { label: "Müşteriler", href: "/customers", icon: Users }, { label: "Görüşmeler", href: "/meetings", icon: MessagesSquare }, { label: "Yapılacak İşler", href: "/tasks", icon: CheckSquare }, { label: "Teklif Takibi", href: "/offers", icon: FileText }, { label: "Siparişler", href: "/orders", icon: PackageCheck }, { label: "Üretim", href: "/production", icon: Factory },
 ];
 
 export function AppShell({ user, children, title = "CRM" }: { user: SessionUser; children: ReactNode; title?: string }) {
