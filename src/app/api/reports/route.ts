@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 
 export async function GET(request: Request) {
-  const user = await getSession();
+  const user = await getModuleSession("reports");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   if (!isManager(user.role)) return Response.json({ message: "Raporları görüntüleme yetkiniz bulunmuyor." }, { status: 403 });
   const params = new URL(request.url).searchParams;

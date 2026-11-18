@@ -1,0 +1,28 @@
+export const tenantModules = [
+  { id: "dashboard", label: "Genel Bakış" },
+  { id: "customers", label: "Müşteriler" },
+  { id: "meetings", label: "Görüşmeler" },
+  { id: "tasks", label: "Yapılacak İşler" },
+  { id: "offers", label: "Teklif Takibi" },
+  { id: "orders", label: "Siparişler" },
+  { id: "production", label: "Üretim" },
+  { id: "calls", label: "Arama Kayıtları" },
+  { id: "calendar", label: "Takvim" },
+  { id: "notifications", label: "Bildirimler" },
+  { id: "reports", label: "Raporlar" },
+  { id: "settings", label: "CRM Ayarları" },
+] as const;
+
+export type TenantModule = (typeof tenantModules)[number]["id"];
+export const allTenantModules: TenantModule[] = tenantModules.map(({ id }) => id);
+
+export function parseTenantModules(value: string | null | undefined): TenantModule[] {
+  if (!value) return [...allTenantModules];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [...allTenantModules];
+    return allTenantModules.filter((module) => parsed.includes(module));
+  } catch {
+    return [...allTenantModules];
+  }
+}

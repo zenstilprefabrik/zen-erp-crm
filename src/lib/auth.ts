@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
+import { parseTenantModules } from "@/lib/modules";
 
 const COOKIE = "zen_crm_session";
 const SUPER_ADMIN_COOKIE = "zen_super_admin_session";
@@ -11,7 +12,7 @@ const secret = () => {
   return new TextEncoder().encode(value);
 };
 
-export type SessionUser = { id: string; tenantId: string; role: string; name: string; email: string };
+export type SessionUser = { id: string; tenantId: string; role: string; name: string; email: string; modules?: string[] };
 export type SuperAdminSession = { id: string; name: string; email: string };
 
 export async function createAccessToken(user: SessionUser) {
@@ -51,9 +52,15 @@ export async function getSession(): Promise<SessionUser | null> {
     const id = payload.sub;
     const tenantId = payload.tenantId;
     if (!id || typeof tenantId !== "string") return null;
-    const user = await db.user.findFirst({ where: { id, tenantId, active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true } });
-    return user;
+    const user = await db.user.findFirst({ where: { id, tenantId, active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true, tenant: { select: { enabledModules: true } } } });
+    if (!user) return null;
+    return { id: user.id, tenantId: user.tenantId, role: user.role, name: user.name, email: user.email, modules: parseTenantModules(user.tenant.enabledModules) };
   } catch { return null; }
+}
+
+export async function getModuleSession(module: string): Promise<SessionUser | null> {
+  const user = await getSession();
+  return user?.modules?.includes(module) ? user : null;
 }
 
 export async function requireSession() {

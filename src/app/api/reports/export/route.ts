@@ -1,11 +1,11 @@
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 
 const cell = (value: unknown) => { const raw = String(value ?? ""); const safe = /^[\s]*[=+\-@]/.test(raw) ? `'${raw}` : raw; return `"${safe.replaceAll('"', '""')}"`; };
 
 export async function GET(request: Request) {
-  const user = await getSession();
+  const user = await getModuleSession("reports");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   if (!isManager(user.role)) return Response.json({ message: "Rapor dışa aktarma yetkiniz bulunmuyor." }, { status: 403 });
   const type = new URL(request.url).searchParams.get("type") || "customers";

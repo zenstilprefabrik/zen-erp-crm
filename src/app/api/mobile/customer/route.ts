@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getModuleSession } from "@/lib/auth";
 
 const normalize = (value: string) => {
   let digits = value.replace(/\D/g, "");
@@ -11,7 +11,7 @@ const normalize = (value: string) => {
 };
 
 export async function GET(request: Request) {
-  const user = await getSession();
+  const user = await getModuleSession("customers");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const parsed = z.string().min(5).max(40).safeParse(new URL(request.url).searchParams.get("phone"));
   if (!parsed.success) return Response.json({ message: "Telefon numarasını kontrol edin." }, { status: 400 });
@@ -37,7 +37,7 @@ const newCustomerSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const user = await getSession();
+  const user = await getModuleSession("customers");
   if (!user) return Response.json({ message: "CRM oturumu sona ermiş. Ayarlardan yeniden bağlanın." }, { status: 401 });
   const parsed = newCustomerSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ message: "Müşteri bilgilerini kontrol edin." }, { status: 400 });

@@ -1,0 +1,1 @@
+ALTER TABLE "Tenant" ADD COLUMN "enabledModules" TEXT NOT NULL DEFAULT '["dashboard","customers","meetings","tasks","offers","orders","production","calls","calendar","notifications","reports","settings"]';

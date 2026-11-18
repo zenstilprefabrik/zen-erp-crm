@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 import { originAllowed } from "@/lib/http-security";
 
@@ -21,7 +21,7 @@ const schema = z.object({
 }).refine((data) => Boolean(data.offerId || data.customerId), { message: "Müşteri seçin." });
 
 export async function GET(request: Request) {
-  const user = await getSession();
+  const user = await getModuleSession("orders");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const status = new URL(request.url).searchParams.get("status");
   const visibility = isManager(user.role)
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
-  const user = await getSession();
+  const user = await getModuleSession("orders");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ message: "Sipariş bilgilerini kontrol edin." }, { status: 400 });

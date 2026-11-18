@@ -1,8 +1,8 @@
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 
 export async function GET() {
-  const user = await getSession();
+  const user = await getModuleSession("production");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const where = isManager(user.role)
     ? { tenantId: user.tenantId, order: { status: { not: "IPTAL" } } }

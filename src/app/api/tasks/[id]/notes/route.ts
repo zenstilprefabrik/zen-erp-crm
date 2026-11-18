@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 const schema = z.object({ content: z.string().trim().min(1).max(2000) });
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const user = await getSession();
+  const user = await getModuleSession("tasks");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const { id } = await context.params;
   const parsed = schema.safeParse(await request.json());

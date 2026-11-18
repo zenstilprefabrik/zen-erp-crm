@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 
 const schema = z.object({ status: z.enum(["YENI", "DEVAM_EDIYOR", "TAMAMLANDI", "ERTELENDI", "IPTAL"]), dueAt: z.string().optional(), reason: z.string().max(1000).optional(), completedNote: z.string().max(2000).optional() });
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const user = await getSession();
+  const user = await getModuleSession("tasks");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const { id } = await context.params;
   const task = await db.task.findFirst({ where: { id, tenantId: user.tenantId, ...(isManager(user.role) ? {} : { assigneeId: user.id }) }, include: { customer: { select: { id: true, name: true } }, assignee: { select: { name: true } }, creator: { select: { name: true } }, notes: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true } } } } } });
@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  const user = await getSession();
+  const user = await getModuleSession("tasks");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const { id } = await context.params;
   const parsed = schema.safeParse(await request.json());

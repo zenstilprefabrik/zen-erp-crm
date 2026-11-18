@@ -12,6 +12,7 @@ model Tenant {
   name      String
   slug      String   @unique
   active    Boolean  @default(true)
+  enabledModules String @default("[\"dashboard\",\"customers\",\"meetings\",\"tasks\",\"offers\",\"orders\",\"production\",\"calls\",\"calendar\",\"notifications\",\"reports\",\"settings\"]")
   createdAt DateTime @default(now())
   users     User[]
   customers Customer[]

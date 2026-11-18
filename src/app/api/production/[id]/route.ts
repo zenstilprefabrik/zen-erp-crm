@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 import { originAllowed } from "@/lib/http-security";
 
@@ -14,7 +14,7 @@ const schema = z.object({
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
-  const user = await getSession();
+  const user = await getModuleSession("production");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   if (!isManager(user.role)) return Response.json({ message: "Üretim planını güncelleme yetkiniz bulunmuyor." }, { status: 403 });
   const { id } = await context.params;

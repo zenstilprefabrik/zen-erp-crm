@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 import { istanbulMonthStart, istanbulStartOfDay } from "@/lib/dates";
 
 export async function GET() {
-  const user = await getSession();
+  const user = await getModuleSession("dashboard");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const scope = isManager(user.role) ? {} : { ownerId: user.id };
   const now = new Date(); const startMonth = istanbulMonthStart(now); const today = istanbulStartOfDay(now); const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getSession, isManager } from "@/lib/auth";
+import { getModuleSession, isManager } from "@/lib/auth";
 import { originAllowed } from "@/lib/http-security";
 
 const customerSchema = z.object({
@@ -15,7 +15,7 @@ const clean = (value: string | undefined) => value?.trim() || undefined;
 const safeSelect = { id: true, code: true, name: true, type: true, contactName: true, phone: true, email: true, city: true, district: true, category: true, status: true, createdAt: true, owner: { select: { id: true, name: true } }, _count: { select: { meetings: true, tasks: true, offers: true } } } as const;
 
 export async function GET(request: Request) {
-  const user = await getSession();
+  const user = await getModuleSession("customers");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const { searchParams } = new URL(request.url);
   const page = Math.max(1, Number(searchParams.get("page") || 1));
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
-  const user = await getSession();
+  const user = await getModuleSession("customers");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const parsed = customerSchema.safeParse(await request.json());
   if (!parsed.success) return Response.json({ message: "Lütfen zorunlu alanları kontrol edin." }, { status: 400 });

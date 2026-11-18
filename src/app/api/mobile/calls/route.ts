@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getModuleSession } from "@/lib/auth";
 
 const schema = z.object({
   customerId: z.string().min(1), phone: z.string().trim().min(5).max(40),
@@ -10,7 +10,7 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
-  const user = await getSession();
+  const user = await getModuleSession("calls");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ message: "Arama bilgilerini kontrol edin." }, { status: 400 });
