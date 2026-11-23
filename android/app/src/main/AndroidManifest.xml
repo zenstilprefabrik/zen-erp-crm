@@ -11,7 +11,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Zen Telefon"
+        android:label="e-erp"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity android:name=".InCallActivity" android:exported="false" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" />

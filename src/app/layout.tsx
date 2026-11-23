@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Zen ERP | Müşteri Takip",
-  description: "Zen ERP müşteri ilişkileri yönetimi",
+  title: "e-erp | İş Yönetimi",
+  description: "e-erp müşteri, teklif, sipariş ve üretim yönetimi",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

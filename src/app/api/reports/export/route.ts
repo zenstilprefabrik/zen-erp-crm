@@ -30,5 +30,5 @@ export async function GET(request: Request) {
     rows = data.map((x) => [x.happenedAt.toLocaleString("tr-TR"), x.customer.name, x.user.name, x.type, x.subject || "", x.result]);
   } else return Response.json({ message: "Rapor türü bulunamadı." }, { status: 400 });
   const csv = "\uFEFF" + [header, ...rows].map((row) => row.map(cell).join(";")).join("\r\n");
-  return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="zen-crm-${type}.csv"`, "Cache-Control": "private, no-store" } });
+  return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="e-erp-${type}.csv"`, "Cache-Control": "private, no-store" } });
 }

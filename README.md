@@ -1,6 +1,6 @@
-# Zen ERP CRM
+# e-erp
 
-Zen ERP için Türkçe müşteri ilişkileri yönetimi uygulaması.
+e-erp için Türkçe müşteri ilişkileri yönetimi uygulaması.
 
 ## Hızlı başlatma
 

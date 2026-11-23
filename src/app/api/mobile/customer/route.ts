@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       data: {
         tenantId: user.tenantId, code: `MUS-${year}-${String(count + 1).padStart(4, "0")}`,
         name: data.name, type: data.type, contactName: data.contactName?.trim() || null,
-        phone: data.phone.trim(), source: "Telefon", category: "POTANSIYEL", status: "YENI", ownerId: user.id,
+        phone: data.phone.trim(), source: "Telefon görüşmesi", category: "POTANSIYEL", status: "YENI", ownerId: user.id,
         description: data.answered ? null : "Yeni müşteri cevapsız arama olarak kaydedildi.",
       },
       select: { id: true, code: true, name: true, type: true, contactName: true, phone: true, createdAt: true },

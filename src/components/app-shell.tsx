@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Bell, CalendarDays, ChartNoAxesCombined, CheckSquare, Factory, FileText, LayoutDashboard, LogOut, Menu, MessagesSquare, PackageCheck, Search, Settings, Users, X } from "lucide-react";
@@ -29,7 +30,7 @@ export function AppShell({ user, children, title = "CRM" }: { user: SessionUser;
   return <div className="app-shell">
     {open && <button className="mobile-scrim" aria-label="Menüyü kapat" onClick={() => setOpen(false)} />}
     <aside id="crm-sidebar" className={`sidebar ${open ? "mobile-open" : ""}`}>
-      <div className="brand"><span className="brand-mark">Z</span><div><div className="brand-name">ZEN ERP</div><div className="brand-sub">Müşteri İlişkileri</div></div><button className="mobile-close" onClick={() => setOpen(false)} aria-label="Menüyü kapat"><X size={18}/></button></div>
+      <div className="brand"><Image className="brand-logo" src="/e-erp-logo.png" alt="e-erp" width={2616} height={951} priority/><button className="mobile-close" onClick={() => setOpen(false)} aria-label="Menüyü kapat"><X size={18}/></button></div>
       <div className="nav-label">Çalışma Alanı</div><nav className="nav-list">{nav.filter(({ module }) => enabledModules.includes(module)).map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`nav-item ${path === href || (href !== "/" && path.startsWith(href)) ? "active" : ""}`} onClick={() => setOpen(false)}><span className="nav-icon"><Icon size={17} strokeWidth={1.8}/></span>{label}</Link>)}</nav>
       <div className="nav-label section-gap">Analiz</div><nav className="nav-list">{enabledModules.includes("reports") && <Link href="/reports" className={`nav-item ${path.startsWith("/reports") ? "active" : ""}`} onClick={() => setOpen(false)}><span className="nav-icon"><ChartNoAxesCombined size={17}/></span>Raporlar</Link>}{enabledModules.includes("settings") && <Link href="/settings" className={`nav-item ${path.startsWith("/settings") ? "active" : ""}`} onClick={() => setOpen(false)}><span className="nav-icon"><Settings size={17}/></span>CRM Ayarları</Link>}</nav>
       <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{initials}</div><div className="user-account-copy"><div className="user-name">{user.name}</div><div className="user-role">{roleLabel}</div></div><button className="logout-button" aria-label="Oturumu kapat" onClick={() => void logout()}><LogOut size={15}/><span>Oturumu kapat</span></button></div></div>

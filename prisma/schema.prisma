@@ -23,6 +23,7 @@ model Tenant {
   productionJobs ProductionJob[]
   calls     CallLog[]
   files     CustomerFile[]
+  salesDocuments SalesDocument[]
   audits    AuditLog[]
   notices   Notification[]
   errors    SystemError[]
@@ -60,6 +61,7 @@ model User {
   productionAssigned ProductionJob[] @relation("ProductionAssignee")
   calls        CallLog[]
   files        CustomerFile[]
+  salesDocuments SalesDocument[]
   audits       AuditLog[]
   notices      Notification[]
   errors       SystemError[]
@@ -103,6 +105,7 @@ model Customer {
   offers          Offer[]
   orders           SalesOrder[]
   files           CustomerFile[]
+  salesDocuments  SalesDocument[]
   @@unique([tenantId, code])
   @@index([tenantId, name])
   @@index([tenantId, phone])
@@ -180,9 +183,24 @@ model Offer {
   user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   @@unique([tenantId, number])
   salesOrder     SalesOrder?
+  items          OfferItem[]
   @@unique([tenantId, linkedOrderId])
   @@index([tenantId, status, date])
   @@index([tenantId, customerId])
+  documents      SalesDocument[]
+}
+
+model OfferItem {
+  id          String @id @default(cuid())
+  offerId     String
+  name        String
+  description String?
+  quantity    Float
+  unit        String @default("Adet")
+  unitPrice   Float
+  total       Float
+  offer       Offer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  @@index([offerId])
 }
 
 model SalesOrder {
@@ -195,6 +213,7 @@ model SalesOrder {
   orderDate   DateTime
   dueDate     DateTime?
   status      String   @default("ONAYLANDI")
+  orderType   String   @default("F")
   notes       String?
   amount      Float
   currency    String   @default("TRY")
@@ -206,6 +225,7 @@ model SalesOrder {
   offer       Offer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
   items       SalesOrderItem[]
   production  ProductionJob?
+  documents   SalesDocument[]
   @@unique([tenantId, number])
   @@index([tenantId, status, orderDate])
   @@index([tenantId, customerId])
@@ -290,6 +310,29 @@ model CustomerFile {
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer     Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
   user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@index([tenantId, customerId, createdAt])
+}
+
+model SalesDocument {
+  id           String   @id @default(cuid())
+  tenantId     String
+  customerId   String
+  userId       String
+  offerId      String?
+  orderId      String?
+  documentType String
+  originalName String
+  storageKey   String   @unique
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  offer        Offer?   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  order        SalesOrder? @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@index([tenantId, offerId, createdAt])
+  @@index([tenantId, orderId, createdAt])
   @@index([tenantId, customerId, createdAt])
 }
 

@@ -7,7 +7,7 @@ const customerSchema = z.object({
   name: z.string().trim().min(2).max(180), type: z.enum(["FIRMA", "SAHIS", "KAMU", "BAYI", "DIGER"]).default("FIRMA"), contactName: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(40).optional(), alternatePhone: z.string().trim().max(40).optional(), email: z.union([z.email(), z.literal("")]).optional(), website: z.string().trim().max(180).optional(),
   city: z.string().trim().max(100).optional(), district: z.string().trim().max(100).optional(), address: z.string().trim().max(500).optional(), postalCode: z.string().trim().max(20).optional(), country: z.string().trim().max(100).optional(),
-  taxOffice: z.string().trim().max(120).optional(), taxNumber: z.union([z.literal(""), z.string().regex(/^\d{10}$/)]).optional(), identityNumber: z.union([z.literal(""), z.string().regex(/^\d{11}$/)]).optional(), source: z.union([z.enum(["Telefon", "Web sitesi", "Referans", "Sosyal medya", "Reklam", "Fuar", "Saha ziyareti", "Diğer"]), z.literal("")]).optional(), industry: z.string().trim().max(120).optional(),
+  taxOffice: z.string().trim().max(120).optional(), taxNumber: z.union([z.literal(""), z.string().regex(/^\d{10}$/)]).optional(), identityNumber: z.union([z.literal(""), z.string().regex(/^\d{11}$/)]).optional(), source: z.union([z.enum(["Telefon görüşmesi", "Şube ziyareti", "Şantiye ziyareti", "Müşteri adresi"]), z.literal("")]).optional(), industry: z.string().trim().max(120).optional(),
   category: z.enum(["POTANSIYEL", "AKTIF", "PASIF", "ONEMLI"]).default("POTANSIYEL"), status: z.enum(["YENI", "GORUSULUYOR", "TEKLIF_VERILDI", "SIPARIS_VERILDI", "PASIF"]).default("YENI"), description: z.string().max(3000).optional(), ownerId: z.string().optional(), allowDuplicate: z.boolean().optional(),
 });
 

@@ -38,7 +38,7 @@ function ask(prompt, hidden = false) {
 
 const prisma = new PrismaClient();
 try {
-  console.log("Zen ERP · Super Admin hesabı oluşturma");
+  console.log("e-erp · Super Admin hesabı oluşturma");
   const name = (await ask("Ad soyad: ")).trim();
   const email = (await ask("E-posta: ")).trim().toLowerCase();
   const password = await ask("Parola (en az 12 karakter): ", true);

@@ -82,7 +82,7 @@ public final class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xFFF8F9FA);
         LinearLayout toolbar = new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL); toolbar.setPadding(dp(20), dp(12), dp(16), dp(10)); root.addView(toolbar);
         LinearLayout brand = new LinearLayout(this); brand.setOrientation(LinearLayout.VERTICAL); toolbar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        label(brand, "ZEN TELEFON", 11, 0xFF5F6368, true, 0, 2);
+        label(brand, "e-erp", 11, 0xFF5F6368, true, 0, 2);
         String title = screen == 0 ? "Arama" : screen == 1 ? "Rehber" : screen == 2 ? "Arama geçmişi" : "Ayarlar";
         label(brand, title, 25, 0xFF202124, true, 0, 0);
         Button settings = iconButton("⚙"); settings.setContentDescription("Ayarlar"); settings.setOnClickListener(v -> { screen = 3; render(); }); toolbar.addView(settings);
@@ -143,7 +143,7 @@ public final class MainActivity extends Activity {
     }
 
     private void requestCallLogPermission() {
-        if (!isDefaultDialer()) { Toast.makeText(this, "Önce Zen Telefon’u varsayılan telefon uygulaması seçin.", Toast.LENGTH_LONG).show(); return; }
+        if (!isDefaultDialer()) { Toast.makeText(this, "Önce e-erp uygulamasını varsayılan telefon uygulaması seçin.", Toast.LENGTH_LONG).show(); return; }
         if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG}, permissionRequestCode);
         else requestContactsPermission();
     }

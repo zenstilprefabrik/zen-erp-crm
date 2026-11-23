@@ -26,7 +26,7 @@ export function Dashboard({ user }: { user: SessionUser }) {
   const [data,setData]=useState<Summary|null>(null); const [error,setError]=useState("");
   useEffect(()=>{fetch("/api/summary").then(async r=>{if(!r.ok)throw new Error("Özet bilgileri alınamadı.");return r.json()}).then(setData).catch(e=>setError(e.message));},[]);
   const metric=data?.metrics;
-  return <AppShell user={user} title="Genel Bakış"><div className="page-heading"><div><div className="eyebrow">Zen ERP · Müşteri takibi</div><h1 className="page-title">Merhaba, {user.name.split(" ")[0]}</h1><p className="page-subtitle">Müşterileriniz ve bugünkü iş planınız tek bakışta.</p></div><div className="heading-actions"><Link href="/customers" className="button"><Users size={15}/>Müşteriler</Link><Link href="/customers?new=1" className="button button-primary"><Plus size={15}/>Yeni müşteri</Link></div></div>
+  return <AppShell user={user} title="Genel Bakış"><div className="page-heading"><div><div className="eyebrow">e-erp · Müşteri takibi</div><h1 className="page-title">Merhaba, {user.name.split(" ")[0]}</h1><p className="page-subtitle">Müşterileriniz ve bugünkü iş planınız tek bakışta.</p></div><div className="heading-actions"><Link href="/customers" className="button"><Users size={15}/>Müşteriler</Link><Link href="/customers?new=1" className="button button-primary"><Plus size={15}/>Yeni müşteri</Link></div></div>
     {error&&<div className="notice-error">{error}</div>}
     <section className="metrics dashboard-metrics">
       <Metric label="Toplam müşteri" value={metric?.totalCustomers} foot={`${metric?.activeCustomers??"—"} aktif müşteri`} icon={<Building2 size={16}/>} />

@@ -1,11 +1,11 @@
-# Zen Telefon
+# e-erp Telefon
 
-Zen Telefon, Android’in varsayılan telefon uygulaması olarak çalışacak yeni bir uygulamadır. Arama, rehber araması ve arama geçmişi alt menüde üç sekme olarak yer alır. Gelen ve giden arama ekranı sistemin telefon arama servisiyle çalışır. Uygulama ses kaydı yapmaz.
+e-erp Telefon, Android’in varsayılan telefon uygulaması olarak çalışacak yeni bir uygulamadır. Arama, rehber araması ve arama geçmişi alt menüde üç sekme olarak yer alır. Gelen ve giden arama ekranı sistemin telefon arama servisiyle çalışır. Uygulama ses kaydı yapmaz.
 
 ## İlk kurulum
 
-1. `ZenTelefon.apk` dosyasını telefona yükleyin.
-2. Uygulamayı açın ve istendiğinde varsayılan telefon uygulaması olarak Zen Telefon’u seçin.
+1. `e-erp-Telefon.apk` dosyasını telefona yükleyin.
+2. Uygulamayı açın ve istendiğinde varsayılan telefon uygulaması olarak e-erp Telefon’u seçin.
 3. Ayarlar’dan arama geçmişi, kişiler, rehbere yazma ve bildirim izinlerini verin.
 4. Ayarlar’da CRM adresini ve satış temsilcisi giriş bilgilerini girin. Aynı Wi-Fi ağındaki CRM sunucusuna bağlanırken bilgisayarın yerel IP adresini kullanın; `localhost` telefonda çalışmaz.
 
@@ -17,4 +17,4 @@ Uygulama `/api/mobile/login`, `/api/mobile/customer` ve `/api/mobile/calls` uç 
 
 ## APK derleme
 
-`Build APK.bat`, JDK 17, Android SDK 36 ve Gradle Wrapper kullanır. Başarılı derlemede APK `android/ZenTelefon.apk` konumuna kopyalanır.
+`Build APK.bat`, JDK 17, Android SDK 36 ve Gradle Wrapper kullanır. Başarılı derlemede APK `android/e-erp-Telefon.apk` konumuna kopyalanır.

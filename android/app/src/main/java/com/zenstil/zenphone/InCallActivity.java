@@ -32,7 +32,7 @@ public final class InCallActivity extends Activity {
         String contactName = ContactLookup.displayName(this, phone);
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER_HORIZONTAL); root.setPadding(dp(24), dp(26), dp(24), dp(26)); root.setBackgroundColor(0xFF202124); setContentView(root);
 
-        TextView top = text(incoming ? "GELEN ARAMA" : "ZEN ERP TELEFON", 12, 0xFFBDC1C6, true); top.setLetterSpacing(0.12f); root.addView(top);
+        TextView top = text(incoming ? "GELEN ARAMA" : "e-erp", 12, 0xFFBDC1C6, true); top.setLetterSpacing(0.12f); root.addView(top);
         LinearLayout.LayoutParams space1 = new LinearLayout.LayoutParams(1, 0, 1); root.addView(new TextView(this), space1);
         String initials = contactName.isEmpty() ? "☎" : contactName.trim().substring(0, 1).toUpperCase(java.util.Locale.forLanguageTag("tr-TR"));
         TextView avatar = text(initials, 38, Color.WHITE, false); avatar.setGravity(Gravity.CENTER); avatar.setBackground(circle(0xFF3C4043)); root.addView(avatar, new LinearLayout.LayoutParams(dp(104), dp(104)));
