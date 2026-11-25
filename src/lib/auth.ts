@@ -67,6 +67,44 @@ export async function getSession(): Promise<SessionUser | null> {
   }
 }
 
+export async function diagnoseSession() {
+  const token = (await cookies()).get(COOKIE)?.value;
+  const secretConfigured = Boolean(process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32);
+  if (!token) return { cookiePresent: false, secretConfigured, signatureValid: null, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
+  if (!secretConfigured) return { cookiePresent: true, secretConfigured, signatureValid: null, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
+
+  let payload;
+  try {
+    ({ payload } = await jwtVerify(token, secret()));
+  } catch {
+    return { cookiePresent: true, secretConfigured, signatureValid: false, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
+  }
+  const id = payload.sub;
+  const tenantId = payload.tenantId;
+  if (!id || typeof tenantId !== "string") return { cookiePresent: true, secretConfigured, signatureValid: false, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
+
+  try {
+    const user = await db.user.findFirst({
+      where: { id, tenantId },
+      select: { active: true, enabledModules: true, tenant: { select: { active: true, enabledModules: true } } },
+    });
+    return {
+      cookiePresent: true,
+      secretConfigured,
+      signatureValid: true,
+      databaseReadable: true,
+      userFound: Boolean(user),
+      accountActive: user?.active ?? null,
+      tenantActive: user?.tenant.active ?? null,
+      databaseErrorCode: null,
+    };
+  } catch (error) {
+    console.error("Login diagnostic database lookup failed", error);
+    const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "UNKNOWN";
+    return { cookiePresent: true, secretConfigured, signatureValid: true, databaseReadable: false, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: code };
+  }
+}
+
 export async function getModuleSession(module: string): Promise<SessionUser | null> {
   const user = await getSession();
   return user?.modules?.includes(module) ? user : null;
