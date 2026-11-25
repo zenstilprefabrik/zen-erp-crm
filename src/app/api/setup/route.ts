@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession } from "@/lib/auth";
 import { originAllowed } from "@/lib/http-security";
+import { allTenantModules } from "@/lib/modules";
 
 export async function GET() {
   const count = await db.tenant.count();
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   const { company, name, email, password } = body.data;
   const slug = `${company.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}-${crypto.randomUUID().slice(0, 6)}`;
   const user = await db.tenant.create({
-    data: { name: company, slug, users: { create: { name, email: email.toLowerCase(), passwordHash: await hash(password, 12), role: "ADMIN" } } },
+    data: { name: company, slug, enabledModules: JSON.stringify(allTenantModules), users: { create: { name, email: email.toLowerCase(), passwordHash: await hash(password, 12), role: "ADMIN" } } },
     select: { id: true, users: { select: { id: true, tenantId: true, role: true, name: true, email: true }, take: 1 } },
   });
   const admin = user.users[0];

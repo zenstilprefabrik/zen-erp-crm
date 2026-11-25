@@ -24,6 +24,7 @@ model Tenant {
   calls     CallLog[]
   files     CustomerFile[]
   salesDocuments SalesDocument[]
+  purchaseMaterials PurchaseMaterial[]
   audits    AuditLog[]
   notices   Notification[]
   errors    SystemError[]
@@ -334,6 +335,19 @@ model SalesDocument {
   @@index([tenantId, offerId, createdAt])
   @@index([tenantId, orderId, createdAt])
   @@index([tenantId, customerId, createdAt])
+}
+
+model PurchaseMaterial {
+  id          String   @id @default(cuid())
+  tenantId    String
+  description String
+  unit        String
+  unitPrice   Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@index([tenantId, updatedAt])
+  @@index([tenantId, description])
 }
 
 model AuditLog {

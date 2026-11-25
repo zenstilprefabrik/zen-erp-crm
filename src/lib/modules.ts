@@ -5,6 +5,7 @@ export const tenantModules = [
   { id: "tasks", label: "Yapılacak İşler" },
   { id: "offers", label: "Teklif Takibi" },
   { id: "orders", label: "Siparişler" },
+  { id: "purchasing", label: "Satın Alma" },
   { id: "production", label: "Üretim" },
   { id: "calls", label: "Arama Kayıtları" },
   { id: "calendar", label: "Takvim" },

@@ -4,12 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Bell, CalendarDays, ChartNoAxesCombined, CheckSquare, Factory, FileText, LayoutDashboard, LogOut, Menu, MessagesSquare, PackageCheck, Search, Settings, Users, X } from "lucide-react";
+import { Bell, CalendarDays, ChartNoAxesCombined, CheckSquare, Factory, FileText, LayoutDashboard, LogOut, Menu, MessagesSquare, PackageCheck, Search, Settings, ShoppingCart, Users, X } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { allTenantModules, tenantModules } from "@/lib/modules";
 
 const nav = [
-  { label: "Genel Bakış", href: "/", module: "dashboard", icon: LayoutDashboard }, { label: "Müşteriler", href: "/customers", module: "customers", icon: Users }, { label: "Görüşmeler", href: "/meetings", module: "meetings", icon: MessagesSquare }, { label: "Yapılacak İşler", href: "/tasks", module: "tasks", icon: CheckSquare }, { label: "Teklif Takibi", href: "/offers", module: "offers", icon: FileText }, { label: "Siparişler", href: "/orders", module: "orders", icon: PackageCheck }, { label: "Üretim", href: "/production", module: "production", icon: Factory },
+  { label: "Genel Bakış", href: "/", module: "dashboard", icon: LayoutDashboard }, { label: "Müşteriler", href: "/customers", module: "customers", icon: Users }, { label: "Görüşmeler", href: "/meetings", module: "meetings", icon: MessagesSquare }, { label: "Yapılacak İşler", href: "/tasks", module: "tasks", icon: CheckSquare }, { label: "Teklif Takibi", href: "/offers", module: "offers", icon: FileText }, { label: "Siparişler", href: "/orders", module: "orders", icon: PackageCheck }, { label: "Satın Alma", href: "/purchasing", module: "purchasing", icon: ShoppingCart }, { label: "Üretim", href: "/production", module: "production", icon: Factory },
 ];
 
 export function AppShell({ user, children, title = "CRM" }: { user: SessionUser; children: ReactNode; title?: string }) {

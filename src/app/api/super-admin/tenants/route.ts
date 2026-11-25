@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     data: {
       name: company,
       slug,
-      ...(parsed.data.modules ? { enabledModules: JSON.stringify(parsed.data.modules) } : {}),
+      enabledModules: JSON.stringify(parsed.data.modules ?? allTenantModules),
       users: { create: { name: adminName, email: adminEmail.trim().toLowerCase(), passwordHash: await hash(adminPassword, 12), role: "ADMIN" } },
     },
     select: { id: true, name: true, slug: true, active: true, createdAt: true, _count: { select: { users: true, customers: true } } },
