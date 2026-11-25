@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
-import { parseTenantModules } from "@/lib/modules";
+import { parseUserModules } from "@/lib/modules";
 
 const COOKIE = "zen_crm_session";
 const SUPER_ADMIN_COOKIE = "zen_super_admin_session";
@@ -52,9 +52,9 @@ export async function getSession(): Promise<SessionUser | null> {
     const id = payload.sub;
     const tenantId = payload.tenantId;
     if (!id || typeof tenantId !== "string") return null;
-    const user = await db.user.findFirst({ where: { id, tenantId, active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true, tenant: { select: { enabledModules: true } } } });
+    const user = await db.user.findFirst({ where: { id, tenantId, active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true, enabledModules: true, tenant: { select: { enabledModules: true } } } });
     if (!user) return null;
-    return { id: user.id, tenantId: user.tenantId, role: user.role, name: user.name, email: user.email, modules: parseTenantModules(user.tenant.enabledModules) };
+    return { id: user.id, tenantId: user.tenantId, role: user.role, name: user.name, email: user.email, modules: parseUserModules(user.enabledModules, user.tenant.enabledModules, user.role) };
   } catch { return null; }
 }
 

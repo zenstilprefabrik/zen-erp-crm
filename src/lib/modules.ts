@@ -27,3 +27,15 @@ export function parseTenantModules(value: string | null | undefined): TenantModu
     return [...allTenantModules];
   }
 }
+
+export function parseUserModules(userValue: string | null | undefined, tenantValue: string | null | undefined, role: string): TenantModule[] {
+  const available = parseTenantModules(tenantValue);
+  if (role === "ADMIN" || userValue == null) return available;
+  try {
+    const parsed: unknown = JSON.parse(userValue);
+    if (!Array.isArray(parsed)) return [];
+    return available.filter((module) => parsed.includes(module));
+  } catch {
+    return [];
+  }
+}

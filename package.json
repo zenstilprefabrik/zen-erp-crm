@@ -11,7 +11,8 @@
     "db:setup": "prisma migrate deploy",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "superadmin:create": "prisma migrate deploy && node --env-file=.env scripts/create-super-admin.mjs"
+    "superadmin:create": "prisma migrate deploy && node --env-file=.env scripts/create-super-admin.mjs",
+    "prestart": "prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -19,6 +20,7 @@
     "jose": "^6.2.17",
     "lucide-react": "^1.73.0",
     "next": "16.4.6",
+    "prisma": "^6.19.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "zod": "^4.6.7"
@@ -30,7 +32,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "prisma": "^6.19.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
