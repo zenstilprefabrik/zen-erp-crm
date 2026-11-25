@@ -35,13 +35,12 @@ export async function POST(request: Request) {
     const user = await db.user.findFirst({ where: { email: parsed.data.email.toLowerCase(), active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true, passwordHash: true } });
     if (!user || !(await compare(parsed.data.password, user.passwordHash))) return failure(request, formSubmit ? "invalid" : "E-posta veya parola hatalı.", 401, formSubmit);
     const { passwordHash: _secret, ...sessionUser } = user;
-    if (formSubmit) {
-      const response = redirectToPublicApp(request, "/");
-      await createSession(sessionUser, response);
-      return response;
-    }
-    await createSession(sessionUser);
-    return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    const response = formSubmit
+      ? redirectToPublicApp(request, "/")
+      : NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    response.headers.set("Cache-Control", "no-store");
+    await createSession(sessionUser, response);
+    return response;
   } catch (error) {
     console.error("Login request failed", error);
     if (formSubmit) return failure(request, "server", 500, true);

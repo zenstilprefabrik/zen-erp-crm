@@ -43,7 +43,10 @@ export async function getSuperAdminSession(): Promise<SuperAdminSession | null> 
     const { payload } = await jwtVerify(token, secret());
     if (payload.kind !== "super-admin" || !payload.sub) return null;
     return await db.superAdmin.findFirst({ where: { id: payload.sub, active: true }, select: { id: true, name: true, email: true } });
-  } catch { return null; }
+  } catch (error) {
+    console.error("Super Admin session lookup failed", error);
+    return null;
+  }
 }
 
 export async function getSession(): Promise<SessionUser | null> {
@@ -58,7 +61,10 @@ export async function getSession(): Promise<SessionUser | null> {
     const user = await db.user.findFirst({ where: { id, tenantId, active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true, enabledModules: true, tenant: { select: { enabledModules: true } } } });
     if (!user) return null;
     return { id: user.id, tenantId: user.tenantId, role: user.role, name: user.name, email: user.email, modules: parseUserModules(user.enabledModules, user.tenant.enabledModules, user.role) };
-  } catch { return null; }
+  } catch (error) {
+    console.error("CRM session lookup failed", error);
+    return null;
+  }
 }
 
 export async function getModuleSession(module: string): Promise<SessionUser | null> {
