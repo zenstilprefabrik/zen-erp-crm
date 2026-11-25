@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
+import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { parseUserModules } from "@/lib/modules";
 
@@ -20,10 +21,12 @@ export async function createAccessToken(user: SessionUser) {
     .setProtectedHeader({ alg: "HS256" }).setSubject(user.id).setIssuedAt().setExpirationTime("12h").sign(secret());
 }
 
-export async function createSession(user: SessionUser) {
+export async function createSession(user: SessionUser, response?: NextResponse) {
   const token = await createAccessToken(user);
-  const store = await cookies();
-  store.set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12 });
+  const options = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12 };
+  if (response) response.cookies.set(COOKIE, token, options);
+  else (await cookies()).set(COOKIE, token, options);
+  return token;
 }
 
 export async function createSuperAdminSession(admin: SuperAdminSession) {

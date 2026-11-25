@@ -1,4 +1,5 @@
 import { compare } from "bcryptjs";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession } from "@/lib/auth";
@@ -8,14 +9,14 @@ const schema = z.object({ email: z.email(), password: z.string().min(1).max(100)
 
 function redirectToPublicApp(request: Request, path: string) {
   const publicUrl = process.env.PUBLIC_APP_URL;
-  if (publicUrl) return Response.redirect(new URL(path, publicUrl), 303);
+  if (publicUrl) return NextResponse.redirect(new URL(path, publicUrl), 303);
 
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const host = forwardedHost || request.headers.get("host");
   const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const protocol = forwardedProtocol || new URL(request.url).protocol.replace(":", "");
   const baseUrl = host ? `${protocol}://${host}` : request.url;
-  return Response.redirect(new URL(path, baseUrl), 303);
+  return NextResponse.redirect(new URL(path, baseUrl), 303);
 }
 
 function failure(request: Request, code: string, status: number, formSubmit: boolean) {
@@ -34,8 +35,12 @@ export async function POST(request: Request) {
     const user = await db.user.findFirst({ where: { email: parsed.data.email.toLowerCase(), active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true, passwordHash: true } });
     if (!user || !(await compare(parsed.data.password, user.passwordHash))) return failure(request, formSubmit ? "invalid" : "E-posta veya parola hatalı.", 401, formSubmit);
     const { passwordHash: _secret, ...sessionUser } = user;
+    if (formSubmit) {
+      const response = redirectToPublicApp(request, "/");
+      await createSession(sessionUser, response);
+      return response;
+    }
     await createSession(sessionUser);
-    if (formSubmit) return redirectToPublicApp(request, "/");
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Login request failed", error);
