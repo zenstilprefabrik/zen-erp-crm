@@ -6,19 +6,28 @@ import { limitLogin, originAllowed } from "@/lib/http-security";
 
 const schema = z.object({ email: z.email(), password: z.string().min(1).max(100) });
 
+function failure(request: Request, code: string, status: number, formSubmit: boolean) {
+  if (formSubmit) return Response.redirect(new URL(`/login?error=${code}`, request.url), 303);
+  return Response.json({ message: code }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: Request) {
+  const formSubmit = request.headers.get("content-type")?.includes("application/x-www-form-urlencoded") || request.headers.get("content-type")?.includes("multipart/form-data") || false;
   try {
-    if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin." }, { status: 403 });
-    const parsed = schema.safeParse(await request.json());
-    if (!parsed.success) return Response.json({ message: "E-posta veya parola hatalı." }, { status: 400 });
-    if (!limitLogin(request, parsed.data.email)) return Response.json({ message: "Çok fazla giriş denemesi yapıldı. 15 dakika sonra tekrar deneyin." }, { status: 429 });
+    if (!originAllowed(request)) return failure(request, formSubmit ? "request" : "İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin.", 403, formSubmit);
+    const input = formSubmit ? Object.fromEntries((await request.formData()).entries()) : await request.json();
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) return failure(request, formSubmit ? "invalid" : "E-posta veya parola hatalı.", 400, formSubmit);
+    if (!limitLogin(request, parsed.data.email)) return failure(request, formSubmit ? "limit" : "Çok fazla giriş denemesi yapıldı. 15 dakika sonra tekrar deneyin.", 429, formSubmit);
     const user = await db.user.findFirst({ where: { email: parsed.data.email.toLowerCase(), active: true, tenant: { is: { active: true } } }, select: { id: true, tenantId: true, role: true, name: true, email: true, passwordHash: true } });
-    if (!user || !(await compare(parsed.data.password, user.passwordHash))) return Response.json({ message: "E-posta veya parola hatalı." }, { status: 401 });
+    if (!user || !(await compare(parsed.data.password, user.passwordHash))) return failure(request, formSubmit ? "invalid" : "E-posta veya parola hatalı.", 401, formSubmit);
     const { passwordHash: _secret, ...sessionUser } = user;
     await createSession(sessionUser);
+    if (formSubmit) return Response.redirect(new URL("/", request.url), 303);
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Login request failed", error);
+    if (formSubmit) return failure(request, "server", 500, true);
     return Response.json({ message: "Sunucuda giriş hatası oluştu. Lütfen biraz sonra tekrar deneyin." }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 }
