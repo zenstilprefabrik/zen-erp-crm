@@ -4,7 +4,7 @@ import { getModuleSession, isManager } from "@/lib/auth";
 export async function GET() {
   const user = await getModuleSession("production");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
-  const where = isManager(user.role)
+  const where = isManager(user.role) || user.role === "PRODUCTION"
     ? { tenantId: user.tenantId, order: { status: { not: "IPTAL" } } }
     : { tenantId: user.tenantId, order: { status: { not: "IPTAL" }, OR: [{ customer: { ownerId: user.id } }, { production: { assignedToId: user.id } }] } };
   const [jobs, users] = await Promise.all([

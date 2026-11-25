@@ -26,7 +26,7 @@ export function AppShell({ user, children, title = "CRM" }: { user: SessionUser;
   const enabledModules = user.modules ?? allTenantModules;
   const currentModule = tenantModules.find((module) => path === `/${module.id}` || path.startsWith(`/${module.id}/`) || (module.id === "dashboard" && path === "/"));
   const noAccess = Boolean(currentModule && !enabledModules.includes(currentModule.id));
-  const roleLabel = user.role === "ADMIN" ? "Firma Yöneticisi" : user.role === "MANAGER" ? "Satış Müdürü" : "Satış Personeli";
+  const roleLabel = user.role === "ADMIN" ? "Firma Yöneticisi" : user.role === "MANAGER" ? "Satış Müdürü" : user.role === "PURCHASING" ? "Satın Alma" : user.role === "PRODUCTION" ? "Üretim" : user.role === "ACCOUNTING" ? "Muhasebe" : user.role === "OTHER" ? "Diğer" : "Satış Personeli";
   return <div className="app-shell">
     {open && <button className="mobile-scrim" aria-label="Menüyü kapat" onClick={() => setOpen(false)} />}
     <aside id="crm-sidebar" className={`sidebar ${open ? "mobile-open" : ""}`}>

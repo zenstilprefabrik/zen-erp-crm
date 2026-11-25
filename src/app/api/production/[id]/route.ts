@@ -16,13 +16,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
   const user = await getModuleSession("production");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
-  if (!isManager(user.role)) return Response.json({ message: "Üretim planını güncelleme yetkiniz bulunmuyor." }, { status: 403 });
+  const canManage = isManager(user.role) || user.role === "PRODUCTION";
+  if (!canManage) return Response.json({ message: "Üretim planını güncelleme yetkiniz bulunmuyor." }, { status: 403 });
   const { id } = await context.params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ message: "Üretim bilgilerini kontrol edin." }, { status: 400 });
   const before = await db.productionJob.findFirst({ where: { id, tenantId: user.tenantId }, include: { order: true } });
   if (!before) return Response.json({ message: "Üretim emri bulunamadı." }, { status: 404 });
   const data = parsed.data;
+  if (data.assignedToId !== undefined && !isManager(user.role)) return Response.json({ message: "Üretim sorumlusu atama yetkiniz bulunmuyor." }, { status: 403 });
   const update: { status?: string; assignedToId?: string | null; plannedStartAt?: Date | null; plannedEndAt?: Date | null; startedAt?: Date | null; completedAt?: Date | null; notes?: string | null } = {};
   if (data.status) update.status = data.status;
   if (data.assignedToId !== undefined) {
