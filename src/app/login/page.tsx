@@ -13,6 +13,7 @@ type Diagnostics = {
   accountActive: boolean | null;
   tenantActive: boolean | null;
   databaseErrorCode: string | null;
+  databaseErrorType: string | null;
   requestHttps: boolean;
   secureCookieExpected: boolean;
   message: string;
@@ -84,7 +85,7 @@ export default function LoginPage() {
         <li><span>Oturum çerezi</span><b>{checked(diagnostics.cookiePresent, "Sunucuya ulaştı", "Sunucuya ulaşmadı")}</b></li>
         <li><span>SESSION_SECRET</span><b>{checked(diagnostics.secretConfigured, "Hazır", "Eksik veya kısa")}</b></li>
         <li><span>Oturum imzası</span><b>{checked(diagnostics.signatureValid, "Geçerli", "Geçersiz")}</b></li>
-        <li><span>Veritabanı</span><b>{checked(diagnostics.databaseReadable, "Okunabiliyor", "Okunamıyor")}{diagnostics.databaseErrorCode ? ` · ${diagnostics.databaseErrorCode}` : ""}</b></li>
+        <li><span>Veritabanı</span><b>{checked(diagnostics.databaseReadable, "Okunabiliyor", "Okunamıyor")}{diagnostics.databaseErrorCode ? ` · ${diagnostics.databaseErrorCode}` : ""}{diagnostics.databaseErrorType ? ` · ${diagnostics.databaseErrorType}` : ""}</b></li>
         <li><span>Kullanıcı hesabı</span><b>{checked(diagnostics.userFound, "Bulundu", "Bulunamadı")}</b></li>
         <li><span>Hesap / firma durumu</span><b>{checked(diagnostics.accountActive, "Kullanıcı aktif", "Kullanıcı pasif")} · {checked(diagnostics.tenantActive, "Firma aktif", "Firma pasif")}</b></li>
         <li><span>Bağlantı güvenliği</span><b>{diagnostics.requestHttps ? "HTTPS" : "HTTP"} · {diagnostics.secureCookieExpected ? "Güvenli çerez zorunlu" : "Güvenli çerez zorunlu değil"}</b></li>

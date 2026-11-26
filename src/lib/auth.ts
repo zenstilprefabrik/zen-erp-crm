@@ -70,18 +70,18 @@ export async function getSession(): Promise<SessionUser | null> {
 export async function diagnoseSession() {
   const token = (await cookies()).get(COOKIE)?.value;
   const secretConfigured = Boolean(process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32);
-  if (!token) return { cookiePresent: false, secretConfigured, signatureValid: null, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
-  if (!secretConfigured) return { cookiePresent: true, secretConfigured, signatureValid: null, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
+  if (!token) return { cookiePresent: false, secretConfigured, signatureValid: null, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null, databaseErrorType: null };
+  if (!secretConfigured) return { cookiePresent: true, secretConfigured, signatureValid: null, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null, databaseErrorType: null };
 
   let payload;
   try {
     ({ payload } = await jwtVerify(token, secret()));
   } catch {
-    return { cookiePresent: true, secretConfigured, signatureValid: false, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
+    return { cookiePresent: true, secretConfigured, signatureValid: false, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null, databaseErrorType: null };
   }
   const id = payload.sub;
   const tenantId = payload.tenantId;
-  if (!id || typeof tenantId !== "string") return { cookiePresent: true, secretConfigured, signatureValid: false, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null };
+  if (!id || typeof tenantId !== "string") return { cookiePresent: true, secretConfigured, signatureValid: false, databaseReadable: null, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: null, databaseErrorType: null };
 
   try {
     const user = await db.user.findFirst({
@@ -97,11 +97,13 @@ export async function diagnoseSession() {
       accountActive: user?.active ?? null,
       tenantActive: user?.tenant.active ?? null,
       databaseErrorCode: null,
+      databaseErrorType: null,
     };
   } catch (error) {
     console.error("Login diagnostic database lookup failed", error);
     const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "UNKNOWN";
-    return { cookiePresent: true, secretConfigured, signatureValid: true, databaseReadable: false, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: code };
+    const type = error instanceof Error ? error.name : "UNKNOWN";
+    return { cookiePresent: true, secretConfigured, signatureValid: true, databaseReadable: false, userFound: null, accountActive: null, tenantActive: null, databaseErrorCode: code, databaseErrorType: type };
   }
 }
 
