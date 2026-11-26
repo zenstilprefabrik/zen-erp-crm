@@ -77,7 +77,7 @@ export default function LoginPage() {
       {error && <div className="form-error">{error}</div>}
       <button className="button button-primary auth-submit" disabled={busy}>{busy ? "Giriş yapılıyor…" : "Giriş yap"}</button>
     </form>
-    <button type="button" className="login-diagnostics-button" disabled={diagnosticBusy} onClick={() => void inspectSession()}>{diagnosticBusy ? "Kontrol ediliyor…" : "Giriş sorununu teşhis et"}</button>
+    <a className="login-diagnostics-button" href="/api/auth/diagnostics" target="_blank" rel="noreferrer">Giriş sorununu teşhis et</a>
     {diagnostics && <section className="login-diagnostics" aria-live="polite">
       <h2>Giriş bağlantısı kontrolü</h2>
       <ul>
