@@ -12,7 +12,7 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "superadmin:create": "prisma migrate deploy && node --env-file=.env scripts/create-super-admin.mjs",
-    "prestart": "prisma migrate deploy"
+    "prestart": "prisma generate && prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
