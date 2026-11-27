@@ -26,3 +26,4 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   });
   return Response.json({ material });
 }
+
