@@ -27,6 +27,7 @@ model Tenant {
   salesDocuments SalesDocument[]
   purchaseMaterials PurchaseMaterial[]
   purchaseRequests PurchaseRequest[]
+  purchaseRequestFiles PurchaseRequestFile[]
   audits    AuditLog[]
   notices   Notification[]
   errors    SystemError[]
@@ -71,6 +72,7 @@ model User {
   errors       SystemError[]
   taskNotes    TaskNote[]
   purchaseRequests PurchaseRequest[] @relation("PurchaseRequestRequester")
+  purchaseRequestFiles PurchaseRequestFile[] @relation("PurchaseRequestFileUploader")
   @@unique([tenantId, email])
   @@index([tenantId, role, active])
 }
@@ -380,9 +382,26 @@ model PurchaseRequest {
   updatedAt           DateTime @updatedAt
   tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   requester           User     @relation("PurchaseRequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  files               PurchaseRequestFile[]
   @@index([tenantId, status, createdAt])
   @@index([tenantId, requesterId, createdAt])
   @@index([tenantId, expectedDeliveryAt])
+}
+
+model PurchaseRequestFile {
+  id                String   @id @default(cuid())
+  tenantId          String
+  purchaseRequestId String
+  uploaderId        String
+  originalName      String
+  storageKey        String   @unique
+  mimeType          String
+  size              Int
+  createdAt         DateTime @default(now())
+  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  uploader          User     @relation("PurchaseRequestFileUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  @@index([tenantId, purchaseRequestId, createdAt])
 }
 
 model AuditLog {

@@ -4,6 +4,7 @@ import { getModuleSession } from "@/lib/auth";
 import { originAllowed } from "@/lib/http-security";
 import { parseTRDate } from "@/lib/dates";
 import { PURCHASE_MATERIAL_CATEGORIES } from "@/lib/purchasing";
+import { preparePurchaseRequestFiles, removePurchaseRequestFiles, storePurchaseRequestFiles } from "@/lib/purchase-request-files";
 
 const schema = z.object({
   materialName: z.string().trim().min(2).max(180),
@@ -26,7 +27,10 @@ export async function GET(request: Request) {
       ...(canManage(user.role) ? {} : { requesterId: user.id }),
       ...(status && ["PENDING", "REVIEWING", "ORDERED", "RECEIVED", "REJECTED", "CANCELLED"].includes(status) ? { status } : {}),
     },
-    include: { requester: { select: { id: true, name: true } } },
+    include: {
+      requester: { select: { id: true, name: true } },
+      files: { select: { id: true, originalName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+    },
     orderBy: [{ createdAt: "desc" }],
     take: 200,
   });
@@ -37,8 +41,21 @@ export async function POST(request: Request) {
   if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
   const user = await getModuleSession("purchase-requests");
   if (!user) return Response.json({ message: "Sipariş talepleri modülüne erişiminiz yok." }, { status: 403 });
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const form = await request.formData().catch(() => null);
+  if (!form) return Response.json({ message: "Talep formu okunamadı." }, { status: 400 });
+  const parsed = schema.safeParse({
+    materialName: form.get("materialName"),
+    category: form.get("category"),
+    quantity: form.get("quantity"),
+    unit: form.get("unit"),
+    neededBy: form.get("neededBy") || "",
+    details: form.get("details") || "",
+  });
   if (!parsed.success) return Response.json({ message: "Malzeme, kategori, miktar ve birim bilgilerini kontrol edin." }, { status: 400 });
+
+  let preparedFiles;
+  try { preparedFiles = await preparePurchaseRequestFiles(form.getAll("files")); }
+  catch (error) { return Response.json({ message: error instanceof Error ? error.message : "Dosyalar doğrulanamadı." }, { status: 400 }); }
 
   let neededBy: Date | null = null;
   try { if (parsed.data.neededBy) neededBy = parseTRDate(parsed.data.neededBy); }
@@ -49,7 +66,10 @@ export async function POST(request: Request) {
     select: { id: true, role: true },
   });
   const data = parsed.data;
-  const created = await db.$transaction(async (tx) => {
+  let storedFiles: Awaited<ReturnType<typeof storePurchaseRequestFiles>> = [];
+  let created;
+  try {
+  created = await db.$transaction(async (tx) => {
     const purchaseRequest = await tx.purchaseRequest.create({
       data: {
         tenantId: user.tenantId,
@@ -61,7 +81,18 @@ export async function POST(request: Request) {
         neededBy,
         details: data.details?.trim() || null,
       },
-      include: { requester: { select: { id: true, name: true } } },
+    });
+    storedFiles = await storePurchaseRequestFiles(preparedFiles, user.tenantId, purchaseRequest.id);
+    if (storedFiles.length) await tx.purchaseRequestFile.createMany({
+      data: storedFiles.map((file) => ({
+        tenantId: user.tenantId,
+        purchaseRequestId: purchaseRequest.id,
+        uploaderId: user.id,
+        originalName: file.originalName,
+        storageKey: file.storageKey,
+        mimeType: file.mimeType,
+        size: file.size,
+      })),
     });
     await tx.auditLog.create({ data: { tenantId: user.tenantId, userId: user.id, entity: "purchase-request", entityId: purchaseRequest.id, action: "CREATED", changes: JSON.stringify({ materialName: data.materialName, category: data.category, quantity: data.quantity, unit: data.unit }) } });
     if (recipients.length) await tx.notification.createMany({
@@ -74,7 +105,17 @@ export async function POST(request: Request) {
         dedupeKey: `purchase-request:new:${purchaseRequest.id}:${recipient.id}`,
       })),
     });
-    return purchaseRequest;
+    return tx.purchaseRequest.findUniqueOrThrow({
+      where: { id: purchaseRequest.id },
+      include: {
+        requester: { select: { id: true, name: true } },
+        files: { select: { id: true, originalName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+      },
+    });
   });
+  } catch (error) {
+    await removePurchaseRequestFiles(storedFiles);
+    throw error;
+  }
   return Response.json({ request: created }, { status: 201 });
 }

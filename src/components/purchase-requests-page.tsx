@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Bell, ClipboardList, PackagePlus, X } from "lucide-react";
+import { ClipboardList, PackagePlus, Paperclip, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import type { SessionUser } from "@/lib/auth";
 import { PURCHASE_MATERIAL_CATEGORIES } from "@/lib/purchasing";
@@ -22,6 +22,7 @@ type PurchaseRequest = {
   purchasingNote: string | null;
   createdAt: string;
   requester: { id: string; name: string };
+  files: Array<{ id: string; originalName: string; mimeType: string; size: number; createdAt: string }>;
 };
 
 const statusLabels: Record<string, string> = { PENDING: "Yeni talep", REVIEWING: "İnceleniyor", ORDERED: "Sipariş verildi", RECEIVED: "Teslim alındı", REJECTED: "Reddedildi", CANCELLED: "İptal edildi" };
@@ -60,8 +61,7 @@ export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
   async function createRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
     const form = new FormData(event.currentTarget);
-    const payload = { materialName: String(form.get("materialName") || "").trim(), category: String(form.get("category") || "Diğer"), quantity: Number(form.get("quantity")), unit: String(form.get("unit") || "").trim(), neededBy: String(form.get("neededBy") || ""), details: String(form.get("details") || "").trim() };
-    const response = await fetch("/api/purchase-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const response = await fetch("/api/purchase-requests", { method: "POST", body: form });
     const data = await response.json(); setBusy(false);
     if (!response.ok) { setError(data.message || "Talep kaydedilemedi."); return; }
     setModal(null); setToast("Hammadde / yan ürün talebiniz satınalmaya iletildi."); await load();
@@ -101,12 +101,13 @@ export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
         <select className="toolbar-select" aria-label="Talep durumuna göre filtrele" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">Tüm durumlar</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       </div>
       <div className="table-wrap"><table className="data-table purchase-request-table">
-        <thead><tr><th>Hammadde / yan ürün</th><th>Miktar</th>{canManage && <th>Talep eden</th>}<th>Talep tarihi</th><th>İstenen tarih</th><th>Durum</th><th>Sipariş ve teslim bilgisi</th><th><span className="sr-only">İşlem</span></th></tr></thead>
+        <thead><tr><th>Hammadde / yan ürün</th><th>Miktar</th>{canManage && <th>Talep eden</th>}<th>Talep tarihi</th><th>İstenen tarih</th><th>Ek dosyalar</th><th>Durum</th><th>Sipariş ve teslim bilgisi</th><th><span className="sr-only">İşlem</span></th></tr></thead>
         <tbody>{visibleItems.map((item) => <tr key={item.id}>
           <td className="purchase-request-material"><b>{item.materialName}</b><small>{item.category}{item.details ? ` · ${item.details}` : ""}</small></td>
           <td>{item.quantity.toLocaleString("tr-TR")} {item.unit}</td>
           {canManage && <td>{item.requester.name}</td>}
           <td>{dateLabel(item.createdAt)}</td><td>{dateLabel(item.neededBy)}</td>
+          <td className="purchase-request-files">{item.files.length ? item.files.map((file) => <a key={file.id} href={`/api/purchase-requests/${item.id}/files/${file.id}`} title={`${file.originalName} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`}><Paperclip size={12}/>{file.originalName}</a>) : <span className="muted">—</span>}</td>
           <td><span className={`badge ${statusTone[item.status] || ""}`}>{statusLabels[item.status] || item.status}</span></td>
           <td className="purchase-request-order">{item.supplierName ? <><b>{item.supplierName}</b><small>Sipariş: {dateLabel(item.orderDate)} · Beklenen: {dateLabel(item.expectedDeliveryAt)}</small>{item.receivedAt && <small>Teslim alındı: {dateLabel(item.receivedAt)}</small>}{item.purchasingNote && <small>{item.purchasingNote}</small>}</> : <span className="muted">Henüz sipariş verilmedi</span>}</td>
           <td>{canManage && !["RECEIVED", "REJECTED", "CANCELLED"].includes(item.status) ? <button className="button button-small" onClick={() => { setSelected(item); setError(""); setModal("manage"); }}>Talebi yönet</button> : !canManage && item.requester.id === user.id && item.status === "PENDING" ? <button className="button button-small" onClick={() => void cancelRequest(item)}>İptal et</button> : null}</td>
@@ -124,6 +125,7 @@ export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
         <div className="field"><label htmlFor="request-unit">Birim <span>*</span></label><input id="request-unit" name="unit" required maxLength={30} placeholder="Kg, metre, adet…"/></div>
         <div className="field"><label htmlFor="request-needed-by">İhtiyaç duyulan tarih</label><input id="request-needed-by" name="neededBy" type="date"/></div>
         <div className="field full"><label htmlFor="request-details">Proje / kullanım yeri ve ek açıklama</label><textarea id="request-details" name="details" maxLength={2000} placeholder="Malzemenin nerede kullanılacağını ve varsa teknik özelliklerini yazın."/></div>
+        <div className="field full"><label htmlFor="request-files">Ek dosyalar</label><input id="request-files" name="files" type="file" accept=".jpg,.jpeg,.pdf,.dwg" multiple/><small className="field-hint">JPG, JPEG, PDF veya DWG · En fazla 5 dosya, dosya başına 10 MB</small></div>
       </div>{error && <div className="notice-error purchase-modal-error" role="alert">{error}</div>}<div className="modal-footer"><button type="button" className="button" disabled={busy} onClick={() => setModal(null)}>Vazgeç</button><button className="button button-primary" disabled={busy}>{busy ? "İletiliyor…" : "Talebi satınalmaya ilet"}</button></div></div></form>
     </section></div>}
 
