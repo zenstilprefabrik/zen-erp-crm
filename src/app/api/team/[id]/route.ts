@@ -32,7 +32,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const availableModules = (user.modules ?? []) as TenantModule[];
   const changes = {
     ...otherChanges,
-    ...(modules !== undefined ? { enabledModules: JSON.stringify(availableModules.filter((module) => modules.includes(module))) } : {}),
+    ...(modules !== undefined ? { enabledModules: JSON.stringify(availableModules.filter((module) => modules.includes(module) || module === "purchase-requests")) } : {}),
   };
   const result = await db.user.update({
     where: { id },

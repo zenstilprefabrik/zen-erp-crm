@@ -6,6 +6,7 @@ export const tenantModules = [
   { id: "offers", label: "Teklif Takibi" },
   { id: "orders", label: "Siparişler" },
   { id: "purchasing", label: "Satın Alma" },
+  { id: "purchase-requests", label: "Sipariş Talepleri" },
   { id: "production", label: "Üretim" },
   { id: "calls", label: "Arama Kayıtları" },
   { id: "calendar", label: "Takvim" },
@@ -34,7 +35,7 @@ export function parseUserModules(userValue: string | null | undefined, tenantVal
   try {
     const parsed: unknown = JSON.parse(userValue);
     if (!Array.isArray(parsed)) return [];
-    return available.filter((module) => parsed.includes(module));
+    return available.filter((module) => parsed.includes(module) || module === "purchase-requests");
   } catch {
     return [];
   }

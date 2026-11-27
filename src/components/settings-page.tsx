@@ -8,7 +8,7 @@ import { tenantModules } from "@/lib/modules";
 
 type Person = { id: string; name: string; email: string; role: string; active: boolean; createdAt: string; modules: string[]; _count: { assigned: number } };
 type FormState = { name: string; email: string; password: string; role: string; modules: string[] };
-const emptyForm = (): FormState => ({ name: "", email: "", password: "", role: "SALES", modules: [] });
+const emptyForm = (): FormState => ({ name: "", email: "", password: "", role: "SALES", modules: ["purchase-requests"] });
 const roles: Record<string, string> = { ADMIN: "Firma Yöneticisi", MANAGER: "Satış Müdürü", SALES: "Satış Personeli", ACCOUNTING: "Muhasebe", PURCHASING: "Satın Alma", PRODUCTION: "Üretim", OTHER: "Diğer" };
 
 export function SettingsPage({ user }: { user: SessionUser }) {
@@ -54,6 +54,7 @@ export function SettingsPage({ user }: { user: SessionUser }) {
 
   function openModules(person: Person) { setSelectedModules([...person.modules]); setModulePerson(person); }
   function toggleModule(value: string, selected: string[], setSelected: (values: string[]) => void) {
+    if (value === "purchase-requests") return;
     setSelected(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
   }
   async function saveModules(event: FormEvent) {
@@ -95,7 +96,7 @@ export function SettingsPage({ user }: { user: SessionUser }) {
 }
 
 function ModuleChoices({ modules, selected, onToggle }: { modules: readonly { id: string; label: string }[]; selected: string[]; onToggle: (module: string) => void }) {
-  return <fieldset className="user-module-options"><legend>Modül erişimleri</legend>{modules.length ? modules.map((module) => <label key={module.id}><input type="checkbox" checked={selected.includes(module.id)} onChange={() => onToggle(module.id)}/>{module.label}</label>) : <span>Firma yöneticisine açık modül bulunmuyor.</span>}</fieldset>;
+  return <fieldset className="user-module-options"><legend>Modül erişimleri</legend>{modules.length ? modules.map((module) => <label key={module.id}><input type="checkbox" checked={selected.includes(module.id)} disabled={module.id === "purchase-requests"} onChange={() => onToggle(module.id)}/>{module.label}{module.id === "purchase-requests" ? " (tüm kullanıcılar için açık)" : ""}</label>) : <span>Firma yöneticisine açık modül bulunmuyor.</span>}</fieldset>;
 }
 
 function SettingField({ label, children }: { label: string; children: ReactNode }) { return <div className="field"><label><span className="field-label-copy">{label}</span>{children}</label></div>; }

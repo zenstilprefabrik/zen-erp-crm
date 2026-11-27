@@ -12,7 +12,8 @@ model Tenant {
   name      String
   slug      String   @unique
   active    Boolean  @default(true)
-  enabledModules String @default("[\"dashboard\",\"customers\",\"meetings\",\"tasks\",\"offers\",\"orders\",\"production\",\"calls\",\"calendar\",\"notifications\",\"reports\",\"settings\"]")
+  enabledModules String @default("[\"dashboard\",\"customers\",\"meetings\",\"tasks\",\"offers\",\"orders\",\"purchase-requests\",\"production\",\"calls\",\"calendar\",\"notifications\",\"reports\",\"settings\"]")
+  purchaseMaterialSequence Int @default(0)
   createdAt DateTime @default(now())
   users     User[]
   customers Customer[]
@@ -25,6 +26,7 @@ model Tenant {
   files     CustomerFile[]
   salesDocuments SalesDocument[]
   purchaseMaterials PurchaseMaterial[]
+  purchaseRequests PurchaseRequest[]
   audits    AuditLog[]
   notices   Notification[]
   errors    SystemError[]
@@ -68,6 +70,7 @@ model User {
   notices      Notification[]
   errors       SystemError[]
   taskNotes    TaskNote[]
+  purchaseRequests PurchaseRequest[] @relation("PurchaseRequestRequester")
   @@unique([tenantId, email])
   @@index([tenantId, role, active])
 }
@@ -341,14 +344,45 @@ model SalesDocument {
 model PurchaseMaterial {
   id          String   @id @default(cuid())
   tenantId    String
+  displayOrder Int      @default(0)
+  code        String   @unique
   description String
+  category    String   @default("Diğer")
   unit        String
   unitPrice   Float
+  priceEnteredByName String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   @@index([tenantId, updatedAt])
   @@index([tenantId, description])
+  @@index([tenantId, category])
+  @@unique([tenantId, displayOrder])
+}
+
+model PurchaseRequest {
+  id                  String   @id @default(cuid())
+  tenantId            String
+  requesterId         String
+  materialName        String
+  category            String   @default("Diğer")
+  quantity            Float
+  unit                String
+  neededBy            DateTime?
+  details             String?
+  status              String   @default("PENDING")
+  supplierName        String?
+  orderDate           DateTime?
+  expectedDeliveryAt  DateTime?
+  receivedAt          DateTime?
+  purchasingNote      String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  requester           User     @relation("PurchaseRequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, requesterId, createdAt])
+  @@index([tenantId, expectedDeliveryAt])
 }
 
 model AuditLog {
