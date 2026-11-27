@@ -242,3 +242,5 @@ button:disabled{opacity:.52;cursor:not-allowed}
 .login-diagnostics li{display:flex;justify-content:space-between;gap:8px;font-size:10px}.login-diagnostics li b{text-align:right;color:#23724f}
 .login-diagnostics p{margin:9px 0 0;font-size:10px;line-height:1.5;color:#53655b;overflow-wrap:anywhere}
 @media(max-width:760px){.login-diagnostics li{font-size:9px}}
+
+.purchase-toolbar{padding:0 16px}.purchase-code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;font-weight:700;color:#35725a;white-space:nowrap}

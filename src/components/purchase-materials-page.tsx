@@ -1,15 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Package, Pencil, Plus, X } from "lucide-react";
+import { Package, Pencil, Plus, Search, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import type { SessionUser } from "@/lib/auth";
+import { PURCHASE_MATERIAL_CATEGORIES } from "@/lib/purchasing";
 
 type PurchaseMaterial = {
   id: string;
+  code: string;
   description: string;
+  category: string;
   unit: string;
   unitPrice: number;
+  priceEnteredByName: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -28,6 +32,15 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
   const [editing, setEditing] = useState<PurchaseMaterial | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("Tümü");
+
+  const filteredMaterials = materials.filter((material) => {
+    const query = search.trim().toLocaleLowerCase("tr-TR");
+    const matchesSearch = !query || [material.code, material.description, material.category, material.unit, material.priceEnteredByName || ""]
+      .some((value) => value.toLocaleLowerCase("tr-TR").includes(query));
+    return matchesSearch && (categoryFilter === "Tümü" || material.category === categoryFilter);
+  });
 
   const loadMaterials = useCallback(async () => {
     setLoading(true);
@@ -65,6 +78,7 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
     const form = new FormData(event.currentTarget);
     const payload = {
       description: String(form.get("description") || "").trim(),
+      category: String(form.get("category") || "Diğer"),
       unit: String(form.get("unit") || "").trim(),
       unitPrice: Number(String(form.get("unitPrice") || "").replace(",", ".")),
     };
@@ -97,21 +111,31 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
     {error && !modalOpen && <div className="notice-error" role="alert">{error}</div>}
 
     <section className="panel table-card">
-      <div className="panel-header"><div><h2 className="panel-title">Malzeme listesi</h2><div className="panel-hint">{materials.length} malzeme · En son fiyat girişi en üstte</div></div></div>
+      <div className="panel-header"><div><h2 className="panel-title">Malzeme listesi</h2><div className="panel-hint">{filteredMaterials.length} / {materials.length} malzeme · En son fiyat girişi en üstte</div></div></div>
+      <div className="toolbar purchase-toolbar">
+        <label className="toolbar-search"><Search size={15} className="search-icon"/><input aria-label="Malzeme ara" placeholder="Kod, açıklama veya personel ara…" value={search} onChange={(event) => setSearch(event.target.value)}/></label>
+        <select className="toolbar-select" aria-label="Kategoriye göre filtrele" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+          <option value="Tümü">Tüm kategoriler</option>
+          {PURCHASE_MATERIAL_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+        </select>
+      </div>
       <div className="table-wrap">
         <table className="data-table purchase-table">
-          <thead><tr><th>Malzeme açıklaması</th><th>Birim</th><th>Birim fiyat</th><th>Son fiyat tarihi</th><th><span className="sr-only">İşlem</span></th></tr></thead>
+          <thead><tr><th>Malzeme kodu</th><th>Malzeme açıklaması</th><th>Kategori</th><th>Birim</th><th>Birim fiyat</th><th>Fiyatı giren</th><th>Son fiyat tarihi</th><th><span className="sr-only">İşlem</span></th></tr></thead>
           <tbody>
-            {materials.map((material) => <tr key={material.id}>
+            {filteredMaterials.map((material) => <tr key={material.id}>
+              <td><span className="purchase-code">{material.code}</span></td>
               <td className="purchase-description"><Package size={15}/><span>{material.description}</span></td>
+              <td>{material.category}</td>
               <td>{material.unit}</td>
               <td className="purchase-price">{money.format(material.unitPrice)}</td>
+              <td>{material.priceEnteredByName || "—"}</td>
               <td>{dateLabel(material.updatedAt)}</td>
               <td><button className="button button-small" onClick={() => openEdit(material)}><Pencil size={13}/>Fiyatı güncelle</button></td>
             </tr>)}
           </tbody>
         </table>
-        {loading ? <div className="compact-empty">Malzeme fiyatları yükleniyor…</div> : !materials.length && <div className="empty-state"><div className="empty-icon"><Package size={25}/></div><h3>Henüz malzeme yok</h3><p>Güncel fiyat listesini oluşturmak için yeni malzeme ekleyin.</p><button className="button button-primary" onClick={openNew}><Plus size={14}/>Yeni malzeme</button></div>}
+        {loading ? <div className="compact-empty">Malzeme fiyatları yükleniyor…</div> : !materials.length ? <div className="empty-state"><div className="empty-icon"><Package size={25}/></div><h3>Henüz malzeme yok</h3><p>Güncel fiyat listesini oluşturmak için yeni malzeme ekleyin.</p><button className="button button-primary" onClick={openNew}><Plus size={14}/>Yeni malzeme</button></div> : !filteredMaterials.length && <div className="compact-empty">Aramanızla eşleşen malzeme bulunamadı.</div>}
       </div>
     </section>
 
@@ -121,6 +145,7 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
         <form onSubmit={(event) => void saveMaterial(event)}>
           <div className="modal-body"><div className="form-grid">
             <div className="field full"><label htmlFor="purchase-description">Malzeme açıklaması <span>*</span></label><input id="purchase-description" name="description" required minLength={2} maxLength={500} defaultValue={editing?.description || ""} placeholder="Örn. Galvanizli sac 1,5 mm"/></div>
+            <div className="field"><label htmlFor="purchase-category">Kategori <span>*</span></label><select id="purchase-category" name="category" required defaultValue={editing?.category || "Diğer"}>{PURCHASE_MATERIAL_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</select></div>
             <div className="field"><label htmlFor="purchase-unit">Birim <span>*</span></label><input id="purchase-unit" name="unit" required maxLength={40} defaultValue={editing?.unit || ""} placeholder="Kg, metre, adet…"/></div>
             <div className="field"><label htmlFor="purchase-price">Birim fiyat (₺) <span>*</span></label><input id="purchase-price" name="unitPrice" type="number" inputMode="decimal" min="0.01" step="0.01" required defaultValue={editing?.unitPrice ?? ""} placeholder="0,00"/></div>
           </div>{error && <div className="notice-error purchase-modal-error" role="alert">{error}</div>}<div className="modal-footer"><button type="button" className="button" disabled={saving} onClick={() => setModalOpen(false)}>Vazgeç</button><button className="button button-primary" disabled={saving}>{saving ? "Kaydediliyor…" : editing ? "Fiyatı güncelle" : "Malzemeyi kaydet"}</button></div></div>
@@ -129,3 +154,4 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
     </div>}
   </AppShell>;
 }
+
