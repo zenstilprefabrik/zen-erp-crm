@@ -5,9 +5,15 @@ export const tenantModules = [
   { id: "tasks", label: "Yapılacak İşler" },
   { id: "offers", label: "Teklif Takibi" },
   { id: "orders", label: "Siparişler" },
+  { id: "technical-office", label: "Teknik Ofis" },
+  { id: "costing", label: "Maliyet Kontrolü" },
+  { id: "accounting", label: "Muhasebe" },
   { id: "purchasing", label: "Satın Alma" },
-  { id: "purchase-requests", label: "Sipariş Talepleri" },
+  { id: "purchase-requests", label: "Malzeme Talepleri" },
   { id: "production", label: "Üretim" },
+  { id: "quality", label: "Kalite Kontrol" },
+  { id: "assembly", label: "Montaj" },
+  { id: "shipping", label: "Sevk" },
   { id: "calls", label: "Arama Kayıtları" },
   { id: "calendar", label: "Takvim" },
   { id: "notifications", label: "Bildirimler" },
@@ -31,7 +37,7 @@ export function parseTenantModules(value: string | null | undefined): TenantModu
 
 export function parseUserModules(userValue: string | null | undefined, tenantValue: string | null | undefined, role: string): TenantModule[] {
   const available = parseTenantModules(tenantValue);
-  if (role === "ADMIN" || userValue == null) return available;
+  if (["ADMIN", "MANAGER", "DEPARTMENT_MANAGER"].includes(role) || userValue == null) return available;
   try {
     const parsed: unknown = JSON.parse(userValue);
     if (!Array.isArray(parsed)) return [];

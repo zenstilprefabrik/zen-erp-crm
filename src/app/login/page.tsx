@@ -29,10 +29,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("error");
-    if (code === "invalid") setError("E-posta veya parola hatalı.");
-    else if (code === "server") setError("Giriş sırasında sunucu hatası oluştu. Lütfen tekrar deneyin.");
-    else if (code === "request") setError("İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin.");
-    else if (code === "limit") setError("Çok fazla giriş denemesi yapıldı. 15 dakika sonra tekrar deneyin.");
+    const message = code === "invalid" ? "E-posta veya parola hatalı." : code === "server" ? "Giriş sırasında sunucu hatası oluştu. Lütfen tekrar deneyin." : code === "request" ? "İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin." : code === "limit" ? "Çok fazla giriş denemesi yapıldı. 15 dakika sonra tekrar deneyin." : "";
+    const timer = window.setTimeout(() => { if (message) setError(message); }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   async function inspectSession() {
@@ -75,6 +74,7 @@ export default function LoginPage() {
     <form method="post" action="/api/auth/login" onSubmit={submit} className="auth-form">
       <label>E-posta<input name="email" type="email" required autoComplete="username" placeholder="ornek@firma.com" /></label>
       <label>Parola<input name="password" type="password" required autoComplete="current-password" placeholder="Parolanız" /></label>
+      <label className="remember-me"><input name="rememberMe" type="checkbox" /> Beni hatırla <span>Bu cihazda 30 gün oturum açık kalır.</span></label>
       {error && <div className="form-error">{error}</div>}
       <button className="button button-primary auth-submit" disabled={busy}>{busy ? "Giriş yapılıyor…" : "Giriş yap"}</button>
     </form>

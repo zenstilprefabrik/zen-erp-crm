@@ -24,12 +24,12 @@ export async function GET(request: Request) {
   const requests = await db.purchaseRequest.findMany({
     where: {
       tenantId: user.tenantId,
-      ...(canManage(user.role) ? {} : { requesterId: user.id }),
       ...(status && ["PENDING", "REVIEWING", "ORDERED", "RECEIVED", "REJECTED", "CANCELLED"].includes(status) ? { status } : {}),
     },
     include: {
       requester: { select: { id: true, name: true } },
       files: { select: { id: true, originalName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+      notes: { include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
     },
     orderBy: [{ createdAt: "desc" }],
     take: 200,

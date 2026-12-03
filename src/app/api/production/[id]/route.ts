@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getModuleSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 import { originAllowed } from "@/lib/http-security";
+import { notifyWorkflowByEmail } from "@/lib/tenant-mail";
 
 const schema = z.object({
   status: z.enum(["PLANLANDI", "HAZIRLIK", "URETIMDE", "KALITE_KONTROL", "TAMAMLANDI", "DURDURULDU"]).optional(),
@@ -24,6 +25,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const before = await db.productionJob.findFirst({ where: { id, tenantId: user.tenantId }, include: { order: true } });
   if (!before) return Response.json({ message: "Üretim emri bulunamadı." }, { status: 404 });
   const data = parsed.data;
+  if (["TAMAMLANDI", "KALITE_KONTROL"].includes(data.status || "")) {
+    const openTasks = await db.productionTask.count({ where: { tenantId: user.tenantId, jobId: id, status: { not: "TAMAMLANDI" } } });
+    if (openTasks > 0) return Response.json({ message: "Kalite kontrolüne göndermeden önce eklenmiş tüm üretim iş kalemlerini tamamlayın." }, { status: 409 });
+  }
   if (data.assignedToId !== undefined && !isManager(user.role)) return Response.json({ message: "Üretim sorumlusu atama yetkiniz bulunmuyor." }, { status: 403 });
   const update: { status?: string; assignedToId?: string | null; plannedStartAt?: Date | null; plannedEndAt?: Date | null; startedAt?: Date | null; completedAt?: Date | null; notes?: string | null } = {};
   if (data.status) update.status = data.status;
@@ -43,14 +48,27 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (data.status === "URETIMDE" && !before.startedAt) update.startedAt = now;
   if (data.status === "TAMAMLANDI") update.completedAt = now;
   if (data.status && data.status !== "TAMAMLANDI" && before.status === "TAMAMLANDI") update.completedAt = null;
+  let enteredQuality = false;
   const result = await db.$transaction(async (tx) => {
     const job = await tx.productionJob.update({ where: { id }, data: update, include: { assignedTo: { select: { id: true, name: true } }, order: { select: { id: true, number: true, status: true, amount: true, customer: { select: { id: true, name: true, code: true } }, items: true } } } });
     if (data.status && !["IPTAL", "SEVK_EDILDI", "TAMAMLANDI"].includes(before.order.status)) {
       const orderStatus = data.status === "URETIMDE" || data.status === "KALITE_KONTROL" ? "URETIMDE" : data.status === "TAMAMLANDI" ? "HAZIR" : "ONAYLANDI";
-      await tx.salesOrder.update({ where: { id: before.orderId }, data: { status: orderStatus } });
+      await tx.salesOrder.update({ where: { id: before.orderId }, data: { status: orderStatus, ...(data.status === "KALITE_KONTROL" || data.status === "TAMAMLANDI" ? { workflowStage: "KALITE_KONTROL" } : {}) } });
+      if ((data.status === "KALITE_KONTROL" || data.status === "TAMAMLANDI") && before.order.workflowStage === "URETIM") {
+        enteredQuality = true;
+        await tx.orderWorkflowEvent.create({ data: { tenantId: user.tenantId, orderId: before.orderId, actorId: user.id, fromStage: "URETIM", toStage: "KALITE_KONTROL", note: "Üretim tamamlandı; kalite kontrolü bekleniyor." } });
+        const recipients = await tx.user.findMany({ where: { tenantId: user.tenantId, active: true, role: "QUALITY" }, select: { id: true } });
+        for (const recipient of recipients) await tx.notification.create({ data: { tenantId: user.tenantId, userId: recipient.id, title: "Kalite kontrol bekliyor", message: "Üretim planı tamamlandı; sipariş kalite kontrolüne gönderildi.", kind: "ORDER_WORKFLOW", dedupeKey: `production-job-quality:${before.orderId}:${recipient.id}` } });
+      }
     }
     await tx.auditLog.create({ data: { tenantId: user.tenantId, userId: user.id, entity: "production", entityId: id, action: "UPDATED", changes: JSON.stringify({ oldStatus: before.status, newStatus: data.status || before.status, assignedToId: update.assignedToId, plannedStartAt: update.plannedStartAt, plannedEndAt: update.plannedEndAt }) } });
     return job;
   });
+  if (enteredQuality) await notifyWorkflowByEmail(user.tenantId, before.order.number, "Kalite Kontrol", ["QUALITY"]);
+  if (user.role === "PRODUCTION") {
+    const { amount: _amount, customer: _customer, items, ...safeOrder } = result.order;
+    const safeItems = items.map(({ unitPrice: _unitPrice, total: _total, ...item }) => item);
+    return Response.json({ job: { ...result, order: { ...safeOrder, items: safeItems } } });
+  }
   return Response.json({ job: result });
 }

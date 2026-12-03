@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ClipboardList, PackagePlus, Paperclip, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2, ClipboardList, MessageSquare, PackagePlus, Paperclip, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import type { SessionUser } from "@/lib/auth";
 import { PURCHASE_MATERIAL_CATEGORIES } from "@/lib/purchasing";
@@ -23,9 +24,10 @@ type PurchaseRequest = {
   createdAt: string;
   requester: { id: string; name: string };
   files: Array<{ id: string; originalName: string; mimeType: string; size: number; createdAt: string }>;
+  notes: Array<{ id: string; content: string; createdAt: string; author: { id: string; name: string } }>;
 };
 
-const statusLabels: Record<string, string> = { PENDING: "Yeni talep", REVIEWING: "İnceleniyor", ORDERED: "Sipariş verildi", RECEIVED: "Teslim alındı", REJECTED: "Reddedildi", CANCELLED: "İptal edildi" };
+const statusLabels: Record<string, string> = { PENDING: "Yeni talep", REVIEWING: "İnceleniyor", ORDERED: "Sipariş verildi", RECEIVED: "Kapandı · teslim alındı", REJECTED: "Reddedildi", CANCELLED: "İptal edildi" };
 const statusTone: Record<string, string> = { PENDING: "amber", REVIEWING: "blue", ORDERED: "", RECEIVED: "", REJECTED: "red", CANCELLED: "gray" };
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "short", year: "numeric" }) : "—";
 const dateInput = (value: string | null) => {
@@ -36,15 +38,22 @@ const dateInput = (value: string | null) => {
 };
 
 export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState<PurchaseRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [canManage, setCanManage] = useState(false);
+  const canDelete = user.role === "ADMIN";
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [search, setSearch] = useState(searchParams.get("search") || "");
   const [modal, setModal] = useState<"new" | "manage" | null>(null);
   const [selected, setSelected] = useState<PurchaseRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const [noteTarget, setNoteTarget] = useState<PurchaseRequest | null>(null);
+  const [noteText, setNoteText] = useState("");
+  const [noteError, setNoteError] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,9 +63,9 @@ export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
     else setError(data.message || "Sipariş talepleri alınamadı.");
     setLoading(false);
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
 
-  const visibleItems = statusFilter === "ALL" ? items : items.filter((item) => item.status === statusFilter);
+  const visibleItems = items.filter((item) => (statusFilter === "ALL" || item.status === statusFilter) && (!search.trim() || [item.id, `MTA-${item.id.slice(-8).toUpperCase()}`, item.materialName, item.category, item.requester.name].some((value) => value.toLocaleLowerCase("tr-TR").includes(search.trim().toLocaleLowerCase("tr-TR")))));
 
   async function createRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
@@ -84,11 +93,44 @@ export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
     setToast("Talep iptal edildi."); await load();
   }
 
-  const allowedNext = selected?.status === "PENDING" ? ["REVIEWING", "ORDERED", "REJECTED"] : selected?.status === "REVIEWING" ? ["ORDERED", "REJECTED"] : selected?.status === "ORDERED" ? ["ORDERED", "RECEIVED"] : [];
+  async function deleteRequest(item: PurchaseRequest) {
+    if (busy || !window.confirm(`${item.materialName} talebi, notları ve ekli dosyaları kalıcı olarak silinsin mi?`)) return;
+    setBusy(true); setError("");
+    const response = await fetch(`/api/purchase-requests/${item.id}`, { method: "DELETE" });
+    const data = await response.json(); setBusy(false);
+    if (!response.ok) { setError(data.message || "Malzeme talebi silinemedi."); return; }
+    setToast("Malzeme talebi silindi.");
+    if (selected?.id === item.id) { setSelected(null); setModal(null); }
+    if (noteTarget?.id === item.id) setNoteTarget(null);
+    await load();
+  }
 
-  return <AppShell user={user} title="Sipariş Talepleri">
+  async function closeRequest(item: PurchaseRequest) {
+    if (busy || !window.confirm(`${item.materialName} talebinin karşılandığını ve kapatılmasını onaylıyor musunuz?`)) return;
+    setBusy(true); setError("");
+    const response = await fetch(`/api/purchase-requests/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "RECEIVED" }) });
+    const data = await response.json(); setBusy(false);
+    if (!response.ok) { setError(data.message || "Talep kapatılamadı."); return; }
+    setToast(canManage ? "Talep teslim alınmış olarak işaretlendi ve kapatıldı. Talep sahibine bildirildi." : "Talep karşılandı olarak bildirildi ve kapatıldı. Satınalma ekibi bilgilendirildi.");
+    await load();
+  }
+
+  async function addRequestNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!noteTarget) return;
+    setNoteBusy(true); setNoteError("");
+    const response = await fetch(`/api/purchase-requests/${noteTarget.id}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: noteText }) });
+    const data = await response.json(); setNoteBusy(false);
+    if (!response.ok) { setNoteError(data.message || "Not eklenemedi."); return; }
+    setNoteTarget({ ...noteTarget, notes: [...noteTarget.notes, data.note] });
+    setItems((current) => current.map((item) => item.id === noteTarget.id ? { ...item, notes: [...item.notes, data.note] } : item));
+    setNoteText("");
+  }
+
+  const allowedNext = selected?.status === "PENDING" ? ["REVIEWING", "ORDERED", "REJECTED", "RECEIVED"] : selected?.status === "REVIEWING" ? ["ORDERED", "REJECTED", "RECEIVED"] : selected?.status === "ORDERED" ? ["ORDERED", "RECEIVED"] : [];
+
+  return <AppShell user={user} title="Malzeme Talepleri">
     <div className="page-heading">
-      <div><div className="eyebrow">Satın Alma · Hammadde ve Yan Ürün</div><h1 className="page-title">Sipariş Talepleri</h1><p className="page-subtitle">Personelin talep ettiği üretim malzemelerinin satınalma ve teslim sürecini izleyin.</p></div>
+      <div><div className="eyebrow">Satın Alma · Hammadde ve Yan Ürün</div><h1 className="page-title">Malzeme Talepleri</h1><p className="page-subtitle">Personelin talep ettiği üretim malzemelerinin satınalma ve teslim sürecini izleyin.</p></div>
       <div className="heading-actions"><button className="button button-primary" onClick={() => { setError(""); setModal("new"); }}><PackagePlus size={15}/>Malzeme talebi oluştur</button></div>
     </div>
 
@@ -97,20 +139,20 @@ export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
     {toast && <div className="purchase-notice" role="status">{toast}<button aria-label="Bildirimi kapat" onClick={() => setToast("")}><X size={14}/></button></div>}
 
     <section className="panel table-card purchase-request-card">
-      <div className="panel-header"><div><h2 className="panel-title">{canManage ? "Gelen malzeme talepleri" : "Malzeme taleplerim"}</h2><div className="panel-hint">{canManage ? "Yeni talepler burada görünür; işlem bilgileri girildiğinde talep sahibine bildirim gider." : "Yalnızca sizin oluşturduğunuz talepler ve satınalma güncellemeleri görünür."}</div></div>
-        <select className="toolbar-select" aria-label="Talep durumuna göre filtrele" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">Tüm durumlar</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+      <div className="panel-header"><div><h2 className="panel-title">{canManage ? "Gelen malzeme talepleri" : "Firma malzeme talepleri"}</h2><div className="panel-hint">{canManage ? "Yeni talepler burada görünür; işlem bilgileri girildiğinde talep sahibine bildirim gider." : "Firmanızdaki talepleri ve kullanıcıların eklediği notları görüntüleyin."}</div></div>
+        <div className="purchase-request-toolbar-search"><input aria-label="Malzeme talebi ara" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Malzeme veya talep kodu ara…"/></div><select className="toolbar-select" aria-label="Talep durumuna göre filtrele" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">Tüm durumlar</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       </div>
       <div className="table-wrap"><table className="data-table purchase-request-table">
-        <thead><tr><th>Hammadde / yan ürün</th><th>Miktar</th>{canManage && <th>Talep eden</th>}<th>Talep tarihi</th><th>İstenen tarih</th><th>Ek dosyalar</th><th>Durum</th><th>Sipariş ve teslim bilgisi</th><th><span className="sr-only">İşlem</span></th></tr></thead>
+        <thead><tr><th>Hammadde / yan ürün</th><th>Miktar</th><th>Talep eden</th><th>Talep tarihi</th><th>İstenen tarih</th><th>Ek dosyalar</th><th>Durum</th><th>Sipariş ve teslim bilgisi</th><th><span className="sr-only">İşlem</span></th></tr></thead>
         <tbody>{visibleItems.map((item) => <tr key={item.id}>
           <td className="purchase-request-material"><b>{item.materialName}</b><small>{item.category}{item.details ? ` · ${item.details}` : ""}</small></td>
           <td>{item.quantity.toLocaleString("tr-TR")} {item.unit}</td>
-          {canManage && <td>{item.requester.name}</td>}
+          <td>{item.requester.name}</td>
           <td>{dateLabel(item.createdAt)}</td><td>{dateLabel(item.neededBy)}</td>
           <td className="purchase-request-files">{item.files.length ? item.files.map((file) => <a key={file.id} href={`/api/purchase-requests/${item.id}/files/${file.id}`} title={`${file.originalName} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`}><Paperclip size={12}/>{file.originalName}</a>) : <span className="muted">—</span>}</td>
           <td><span className={`badge ${statusTone[item.status] || ""}`}>{statusLabels[item.status] || item.status}</span></td>
           <td className="purchase-request-order">{item.supplierName ? <><b>{item.supplierName}</b><small>Sipariş: {dateLabel(item.orderDate)} · Beklenen: {dateLabel(item.expectedDeliveryAt)}</small>{item.receivedAt && <small>Teslim alındı: {dateLabel(item.receivedAt)}</small>}{item.purchasingNote && <small>{item.purchasingNote}</small>}</> : <span className="muted">Henüz sipariş verilmedi</span>}</td>
-          <td>{canManage && !["RECEIVED", "REJECTED", "CANCELLED"].includes(item.status) ? <button className="button button-small" onClick={() => { setSelected(item); setError(""); setModal("manage"); }}>Talebi yönet</button> : !canManage && item.requester.id === user.id && item.status === "PENDING" ? <button className="button button-small" onClick={() => void cancelRequest(item)}>İptal et</button> : null}</td>
+          <td><div className="row-actions"><button className="button button-small" onClick={() => { setNoteTarget(item); setNoteText(""); setNoteError(""); }}><MessageSquare size={13}/>Notlar · {item.notes.length}</button>{!["RECEIVED", "REJECTED", "CANCELLED"].includes(item.status) && (canManage || item.requester.id === user.id) ? <><button className="button button-small" onClick={() => void closeRequest(item)} disabled={busy}><CheckCircle2 size={13}/>Talebi kapat</button>{canManage && <button className="button button-small" onClick={() => { setSelected(item); setError(""); setModal("manage"); }}>Talebi yönet</button>}</> : !canManage && item.requester.id === user.id && item.status === "PENDING" ? <button className="button button-small" onClick={() => void cancelRequest(item)} disabled={busy}>İptal et</button> : null}{canDelete && <button className="button button-small" disabled={busy} onClick={() => void deleteRequest(item)}><Trash2 size={13}/>Sil</button>}</div></td>
         </tr>)}</tbody>
       </table>
       {loading ? <div className="compact-empty">Sipariş talepleri yükleniyor…</div> : !visibleItems.length && <div className="empty-state"><div className="empty-icon"><ClipboardList size={25}/></div><h3>{statusFilter === "ALL" ? "Henüz malzeme talebi yok" : "Bu durumda talep yok"}</h3><p>Üretimde kullanılacak hammadde veya yan ürün ihtiyacınızı oluşturun.</p><button className="button button-primary" onClick={() => setModal("new")}><PackagePlus size={14}/>Malzeme talebi oluştur</button></div>}</div>
@@ -139,5 +181,6 @@ export function PurchaseRequestsPage({ user }: { user: SessionUser }) {
         <div className="field full"><label htmlFor="request-purchasing-note">Talep sahibine not / red gerekçesi</label><textarea id="request-purchasing-note" name="purchasingNote" maxLength={2000} defaultValue={selected.purchasingNote || ""} placeholder="Sipariş veya teslimatla ilgili kısa bilgi…"/></div>
       </div>{error && <div className="notice-error purchase-modal-error" role="alert">{error}</div>}<div className="modal-footer"><button type="button" className="button" disabled={busy} onClick={() => { setModal(null); setSelected(null); }}>Vazgeç</button><button className="button button-primary" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet ve bildir"}</button></div></div></form>
     </section></div>}
+    {noteTarget && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !noteBusy) setNoteTarget(null); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="purchase-notes-title"><header className="modal-header"><div><h2 className="modal-title" id="purchase-notes-title">Malzeme talebi notları</h2><p className="modal-subtitle">{noteTarget.materialName} · {noteTarget.requester.name}</p></div><button className="modal-close" disabled={noteBusy} onClick={() => setNoteTarget(null)}><X size={16}/></button></header><div className="modal-body"><div className="purchase-note-list">{noteTarget.notes.length ? noteTarget.notes.map((note) => <div className="task-note" key={note.id}><span>{note.content}</span><small>{note.author.name} · {new Date(note.createdAt).toLocaleString("tr-TR")}</small></div>) : <div className="compact-empty">Henüz not eklenmemiş.</div>}</div><form className="note-form" onSubmit={(event) => void addRequestNote(event)}><textarea value={noteText} onChange={(event) => setNoteText(event.target.value)} maxLength={2000} placeholder="Tüm kullanıcılar bu talebe not ekleyebilir…" required/>{noteError && <div className="form-error">{noteError}</div>}<div className="modal-footer"><button type="submit" className="button button-primary" disabled={noteBusy}>{noteBusy ? "Ekleniyor…" : "Not ekle"}</button></div></form></div></section></div>}
   </AppShell>;
 }

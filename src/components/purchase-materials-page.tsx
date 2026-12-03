@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Download, Package, Pencil, Plus, Search, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import type { SessionUser } from "@/lib/auth";
@@ -26,6 +28,7 @@ function dateLabel(value: string) {
 }
 
 export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
+  const searchParams = useSearchParams();
   const [materials, setMaterials] = useState<PurchaseMaterial[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,7 +36,7 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
   const [editing, setEditing] = useState<PurchaseMaterial | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(searchParams.get("search") || "");
   const [categoryFilter, setCategoryFilter] = useState("Tümü");
 
   const filteredMaterials = materials.filter((material) => {
@@ -58,7 +61,7 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
     }
   }, []);
 
-  useEffect(() => { void loadMaterials(); }, [loadMaterials]);
+  useEffect(() => { const timer = window.setTimeout(() => { void loadMaterials(); }, 0); return () => window.clearTimeout(timer); }, [loadMaterials]);
 
   function openNew() {
     setEditing(null);
@@ -105,7 +108,7 @@ export function PurchaseMaterialsPage({ user }: { user: SessionUser }) {
   return <AppShell user={user} title="Satın Alma">
     <div className="page-heading">
       <div><div className="eyebrow">Satın Alma</div><h1 className="page-title">Malzeme Fiyatları</h1><p className="page-subtitle">Güncel birim fiyatlarını görüntüleyin ve güncelleyin.</p></div>
-      <div className="heading-actions"><a className="button" href="/api/purchasing/materials/export"><Download size={15}/>Excel dosyasını indir</a><button className="button button-primary" onClick={openNew}><Plus size={15}/>Yeni malzeme</button></div>
+      <div className="heading-actions"><Link className="button" href="/api/purchasing/materials/export" prefetch={false}><Download size={15}/>Excel dosyasını indir</Link><button className="button button-primary" onClick={openNew}><Plus size={15}/>Yeni malzeme</button></div>
     </div>
 
     {message && <div className="purchase-notice" role="status">{message}<button aria-label="Bildirimi kapat" onClick={() => setMessage("")}><X size={14}/></button></div>}

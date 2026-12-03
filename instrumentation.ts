@@ -1,9 +1,9 @@
 
 import { jwtVerify } from "jose";
 import type { Instrumentation } from "next";
-import { db } from "@/lib/db";
 
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
   try {
     const cookieHeader = request.headers.cookie;
     const rawCookie = Array.isArray(cookieHeader) ? cookieHeader.join("; ") : cookieHeader || "";
@@ -18,6 +18,7 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
     const source = error instanceof Error ? `${error.name}: ${error.message}` : "İşlem sırasında beklenmeyen hata oluştu";
     const safeMessage = source.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[e-posta]").replace(/\b\d{10,}\b/g, "[numara]").slice(0, 1000);
     const stack = error instanceof Error ? error.stack?.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[e-posta]").slice(0, 8000) : null;
+    const { db } = await import("@/lib/db");
     await db.systemError.create({ data: { reference: `HATA-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, tenantId, userId, module: context.routePath.split("/").filter(Boolean)[0] || "uygulama", route: `${request.method} ${request.path.split("?")[0]}`, message: safeMessage, stack } });
   } catch { /* Failure logging must not break request handling. */ }
 };

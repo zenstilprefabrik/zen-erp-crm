@@ -9,7 +9,7 @@ const schema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.email(),
   password: z.string().min(12).max(100),
-  role: z.enum(["MANAGER", "SALES", "ACCOUNTING", "PURCHASING", "PRODUCTION", "OTHER"]).default("SALES"),
+  role: z.enum(["MANAGER", "SALES", "ACCOUNTING", "TECHNICAL_OFFICE", "COSTING", "PURCHASING", "PRODUCTION", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "PRODUCTION_WORKER", "DEPARTMENT_MANAGER", "OTHER"]).default("SALES"),
   modules: moduleSchema.optional(),
 });
 

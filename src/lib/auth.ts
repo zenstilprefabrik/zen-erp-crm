@@ -16,14 +16,14 @@ const secret = () => {
 export type SessionUser = { id: string; tenantId: string; role: string; name: string; email: string; modules?: string[] };
 export type SuperAdminSession = { id: string; name: string; email: string };
 
-export async function createAccessToken(user: SessionUser) {
+export async function createAccessToken(user: SessionUser, rememberMe = false) {
   return new SignJWT({ tenantId: user.tenantId, role: user.role, name: user.name, email: user.email })
-    .setProtectedHeader({ alg: "HS256" }).setSubject(user.id).setIssuedAt().setExpirationTime("12h").sign(secret());
+    .setProtectedHeader({ alg: "HS256" }).setSubject(user.id).setIssuedAt().setExpirationTime(rememberMe ? "30d" : "12h").sign(secret());
 }
 
-export async function createSession(user: SessionUser, response?: NextResponse) {
-  const token = await createAccessToken(user);
-  const options = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12 };
+export async function createSession(user: SessionUser, response?: NextResponse, rememberMe = false) {
+  const token = await createAccessToken(user, rememberMe);
+  const options = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 12 };
   if (response) response.cookies.set(COOKIE, token, options);
   else (await cookies()).set(COOKIE, token, options);
   return token;

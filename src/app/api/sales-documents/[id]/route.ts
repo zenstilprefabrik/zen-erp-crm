@@ -9,13 +9,18 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
   const document = await db.salesDocument.findFirst({
     where: { id, tenantId: session.tenantId },
-    select: { storageKey: true, originalName: true, mimeType: true, size: true, offerId: true, orderId: true, customer: { select: { ownerId: true } } },
+    select: { storageKey: true, originalName: true, mimeType: true, size: true, offerId: true, orderId: true, order: { select: { userId: true } }, offer: { select: { userId: true } } },
   });
   if (!document) return Response.json({ message: "Evrak bulunamadı." }, { status: 404 });
 
-  const user = document.offerId ? await getModuleSession("offers") : await getModuleSession("orders");
+  const workflowFileAccess = Boolean(document.orderId && ["PRODUCTION", "PRODUCTION_WORKER", "QUALITY", "ASSEMBLY", "SITE_CHIEF", "TECHNICAL_OFFICE", "COSTING", "ACCOUNTING", "SHIPPING"].includes(session.role));
+  const user = workflowFileAccess ? session : document.offerId ? await getModuleSession("offers") : await getModuleSession("orders");
   if (!user) return Response.json({ message: "Bu evraka erişim yetkiniz yok." }, { status: 403 });
-  if (!isManager(user.role) && document.customer.ownerId !== user.id) return Response.json({ message: "Evrak bulunamadı." }, { status: 404 });
+  if (["PRODUCTION", "PRODUCTION_WORKER", "QUALITY", "ASSEMBLY", "SITE_CHIEF", "TECHNICAL_OFFICE", "COSTING", "ACCOUNTING", "SHIPPING"].includes(user.role)) {
+    if (!document.orderId) return Response.json({ message: "Bu evraka erişim yetkiniz yok." }, { status: 403 });
+  }
+  const ownerId = document.offer?.userId || document.order?.userId;
+  if (!workflowFileAccess && !isManager(user.role) && ownerId !== user.id) return Response.json({ message: "Evrak bulunamadı." }, { status: 404 });
 
   const root = path.resolve(process.cwd(), "storage", "sales");
   const target = path.resolve(root, document.storageKey);

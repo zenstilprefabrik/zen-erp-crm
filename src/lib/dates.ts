@@ -1,5 +1,9 @@
 export function parseTRDate(value: string) {
-  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}+03:00`;
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? `${value}T00:00:00+03:00`
+    : /(?:Z|[+-]\d{2}:?\d{2})$/.test(value)
+      ? value
+      : `${value}+03:00`;
   const date = new Date(normalized);
   if (Number.isNaN(date.getTime())) throw new Error("INVALID_DATE");
   return date;

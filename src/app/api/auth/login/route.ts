@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { createSession } from "@/lib/auth";
 import { limitLogin, originAllowed } from "@/lib/http-security";
 
-const schema = z.object({ email: z.email(), password: z.string().min(1).max(100) });
+const schema = z.object({ email: z.email(), password: z.string().min(1).max(100), rememberMe: z.preprocess((value) => value === true || value === "true" || value === "on", z.boolean()).optional().default(false) });
 
 function redirectToPublicApp(request: Request, path: string) {
   const publicUrl = process.env.PUBLIC_APP_URL;
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       ? redirectToPublicApp(request, "/")
       : NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
     response.headers.set("Cache-Control", "no-store");
-    await createSession(sessionUser, response);
+    await createSession(sessionUser, response, parsed.data.rememberMe);
     return response;
   } catch (error) {
     console.error("Login request failed", error);

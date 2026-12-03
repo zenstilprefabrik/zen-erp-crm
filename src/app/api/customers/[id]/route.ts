@@ -48,8 +48,18 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   if (!originAllowed(_request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
   const user = await getModuleSession("customers");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
-  if (!isManager(user.role)) return Response.json({ message: "Arşivleme yetkiniz bulunmuyor." }, { status: 403 });
+  if (user.role !== "ADMIN") return Response.json({ message: "Müşteri arşivleme yetkisi yalnızca firma yöneticisindedir." }, { status: 403 });
   const { id } = await context.params;
+  if (new URL(_request.url).searchParams.get("permanent") === "true") {
+    const existing = await db.customer.findFirst({ where: { id, tenantId: user.tenantId, archivedAt: null }, select: { id: true, code: true, name: true, _count: { select: { meetings: true, tasks: true, offers: true, orders: true, files: true, salesDocuments: true } } } });
+    if (!existing) return Response.json({ message: "Müşteri bulunamadı." }, { status: 404 });
+    if (Object.values(existing._count).some((count) => count > 0)) return Response.json({ message: "Bu müşteriye bağlı görüşme, takip, teklif, sipariş veya dosya geçmişi var. Geçmişi korumak için müşteriyi arşivleyin." }, { status: 409 });
+    await db.$transaction(async (tx) => {
+      await tx.auditLog.create({ data: { tenantId: user.tenantId, userId: user.id, entity: "customer", entityId: id, action: "DELETED", changes: JSON.stringify({ code: existing.code, name: existing.name }) } });
+      await tx.customer.delete({ where: { id } });
+    });
+    return Response.json({ ok: true, permanentlyDeleted: true });
+  }
   const customer = await db.customer.updateMany({ where: { id, tenantId: user.tenantId, archivedAt: null }, data: { archivedAt: new Date(), status: "PASIF" } });
   if (!customer.count) return Response.json({ message: "Müşteri bulunamadı." }, { status: 404 });
   await db.auditLog.create({ data: { tenantId: user.tenantId, userId: user.id, entity: "customer", entityId: id, action: "ARCHIVED" } });
