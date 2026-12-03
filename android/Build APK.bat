@@ -22,6 +22,6 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-copy /Y "%~dp0app\build\outputs\apk\debug\app-debug.apk" "%~dp0e-erp-Telefon.apk" >nul
-echo APK hazir: %~dp0e-erp-Telefon.apk
+copy /Y "%~dp0app\build\outputs\apk\debug\app-debug.apk" "%~dp0e-erp-Arama-Takibi.apk" >nul
+echo APK hazir: %~dp0e-erp-Arama-Takibi.apk
 pause

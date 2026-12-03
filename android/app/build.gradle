@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.zenstil.zenphone'
+    namespace 'com.zenstil.crmphone'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.zenstil.zenphone'
+        applicationId 'com.zenstil.crmphone'
         minSdk 29
         targetSdk 36
         versionCode 1
