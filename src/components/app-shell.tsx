@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Bell, CalendarDays, ChartNoAxesCombined, CheckSquare, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Menu, MessagesSquare, PackageCheck, Search, Settings, ShoppingCart, Users, X } from "lucide-react";
+import { Bell, CalendarDays, ChartNoAxesCombined, Check, CheckSquare, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Menu, MessagesSquare, Moon, PackageCheck, Palette, Search, Settings, ShoppingCart, Sun, Users, X } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { allTenantModules, tenantModules } from "@/lib/modules";
 
@@ -32,9 +32,36 @@ const purchasingNav = [
   { label: "Malzeme Fiyatları", href: "/purchasing", module: "purchasing", icon: ShoppingCart },
 ];
 type GlobalResult = { title: string; subtitle: string; href: string; kind: string };
+type AppearanceTheme = "light" | "dark";
+type AppearancePalette = "green" | "blue" | "violet" | "amber";
+const appearancePalettes: { id: AppearancePalette; label: string; color: string }[] = [
+  { id: "green", label: "Orman yeşili", color: "#087a57" },
+  { id: "blue", label: "Okyanus mavisi", color: "#2563eb" },
+  { id: "violet", label: "Erik moru", color: "#7c3aed" },
+  { id: "amber", label: "Kehribar", color: "#b45309" },
+];
 
 export function AppShell({ user, children, title = "CRM" }: { user: SessionUser; children: ReactNode; title?: string }) {
-  const path = usePathname(); const router = useRouter(); const routeParams = useSearchParams(); const [open, setOpen] = useState(false); const [query, setQuery] = useState(""); const [results, setResults] = useState<GlobalResult[]>([]); const [searchOpen, setSearchOpen] = useState(false);
+  const path = usePathname(); const router = useRouter(); const routeParams = useSearchParams(); const [open, setOpen] = useState(false); const [query, setQuery] = useState(""); const [results, setResults] = useState<GlobalResult[]>([]); const [searchOpen, setSearchOpen] = useState(false); const [appearanceOpen, setAppearanceOpen] = useState(false); const [appearanceReady, setAppearanceReady] = useState(false); const [theme, setTheme] = useState<AppearanceTheme>("light"); const [palette, setPalette] = useState<AppearancePalette>("green");
+  const appearanceKey = `e-erp-appearance:${user.tenantId}:${user.id}`;
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(appearanceKey);
+      if (saved) {
+        const value = JSON.parse(saved) as { theme?: string; palette?: string };
+        if (value.theme === "light" || value.theme === "dark") setTheme(value.theme);
+        if (value.palette && appearancePalettes.some((item) => item.id === value.palette)) setPalette(value.palette as AppearancePalette);
+      }
+    } catch {}
+    setAppearanceReady(true);
+  }, [appearanceKey]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.palette = palette;
+    if (appearanceReady) {
+      try { localStorage.setItem(appearanceKey, JSON.stringify({ theme, palette })); } catch {}
+    }
+  }, [appearanceKey, appearanceReady, palette, theme]);
   useEffect(() => { const term = query.trim(); if (term.length < 2) return; const controller = new AbortController(); const timer = window.setTimeout(() => { fetch(`/api/global-search?q=${encodeURIComponent(term)}`, { cache: "no-store", signal: controller.signal }).then((response) => response.ok ? response.json() : { results: [] }).then((data) => setResults(data.results || [])).catch(() => {}); }, 180); return () => { window.clearTimeout(timer); controller.abort(); }; }, [query]);
   async function logout() {
     try {
@@ -78,6 +105,6 @@ export function AppShell({ user, children, title = "CRM" }: { user: SessionUser;
       <div className="nav-label section-gap">Analiz</div><nav className="nav-list">{enabledModules.includes("reports") && <Link href="/reports" className={`nav-item ${path.startsWith("/reports") ? "active" : ""}`} onClick={() => setOpen(false)}><span className="nav-icon"><ChartNoAxesCombined size={17}/></span>Raporlar</Link>}{enabledModules.includes("settings") && <Link href="/settings" className={`nav-item ${path.startsWith("/settings") ? "active" : ""}`} onClick={() => setOpen(false)}><span className="nav-icon"><Settings size={17}/></span>CRM Ayarları</Link>}</nav>
       <div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{initials}</div><div className="user-account-copy"><div className="user-name">{user.name}</div><div className="user-role">{roleLabel}</div></div><button className="logout-button" aria-label="Oturumu kapat" onClick={() => void logout()}><LogOut size={15}/><span>Oturumu kapat</span></button></div></div>
     </aside>
-    <div className="main"><header className="topbar"><button className="top-icon mobile-menu" aria-label={open?"Menüyü kapat":"Menüyü aç"} aria-expanded={open} aria-controls="crm-sidebar" onClick={() => setOpen(!open)}><Menu size={18}/></button><div className="topbar-title">{title}</div>{enabledModules.some((module) => ["customers", "offers", "orders", "production", "purchase-requests", "purchasing"].includes(module)) && <form className="topbar-search" onSubmit={search} onFocus={() => setSearchOpen(true)} onBlur={() => window.setTimeout(() => setSearchOpen(false), 140)}><Search className="search-icon" size={15}/><input value={query} onChange={(event) => { setQuery(event.target.value); if (event.target.value.trim().length < 2) setResults([]); }} placeholder="Müşteri veya kayıt ara…" aria-label="Müşteri veya kayıt ara" />{searchOpen && query.trim().length >= 2 && <div className="global-search-results">{results.map((result, index) => <Link key={`${result.href}-${index}`} href={result.href} onMouseDown={(event) => event.preventDefault()} onClick={() => setSearchOpen(false)}><span><b>{result.title}</b><small>{result.subtitle}</small></span><em>{result.kind}</em></Link>)}{!results.length && <div className="global-search-empty">Eşleşen kayıt bulunamadı.</div>}</div>}</form>}{enabledModules.includes("calendar") && <button className="top-icon" aria-label="Takvim" title="Takvim" onClick={() => router.push("/calendar")}><CalendarDays size={17}/></button>}{canSeeNotifications && <button className="top-icon" aria-label="Bildirimler" title="Bildirimler" onClick={() => router.push("/notifications")}><Bell size={17}/></button>}<div className="top-divider"/><div className="top-date">{new Date().toLocaleDateString("tr-TR", { weekday: "short", day: "2-digit", month: "long" })}</div></header><main id="main-content" className="content" tabIndex={-1}>{noAccess && !(path.startsWith("/notifications") && canSeeNotifications) ? <section className="panel"><h1 className="page-title">Bu modüle erişiminiz yok</h1><p className="page-subtitle">Bu firma hesabında {currentModule?.label} modülü kapalı. Erişim için firma yöneticinizle görüşün.</p></section> : children}</main></div>
+    <div className="main"><header className="topbar"><button className="top-icon mobile-menu" aria-label={open?"Menüyü kapat":"Menüyü aç"} aria-expanded={open} aria-controls="crm-sidebar" onClick={() => setOpen(!open)}><Menu size={18}/></button><div className="topbar-title">{title}</div>{enabledModules.some((module) => ["customers", "offers", "orders", "production", "purchase-requests", "purchasing"].includes(module)) && <form className="topbar-search" onSubmit={search} onFocus={() => setSearchOpen(true)} onBlur={() => window.setTimeout(() => setSearchOpen(false), 140)}><Search className="search-icon" size={15}/><input value={query} onChange={(event) => { setQuery(event.target.value); if (event.target.value.trim().length < 2) setResults([]); }} placeholder="Müşteri veya kayıt ara…" aria-label="Müşteri veya kayıt ara" />{searchOpen && query.trim().length >= 2 && <div className="global-search-results">{results.map((result, index) => <Link key={`${result.href}-${index}`} href={result.href} onMouseDown={(event) => event.preventDefault()} onClick={() => setSearchOpen(false)}><span><b>{result.title}</b><small>{result.subtitle}</small></span><em>{result.kind}</em></Link>)}{!results.length && <div className="global-search-empty">Eşleşen kayıt bulunamadı.</div>}</div>}</form>}<div className="appearance-control"><button className="top-icon appearance-trigger" type="button" aria-label="Görünüm ayarları" aria-expanded={appearanceOpen} aria-controls="appearance-menu" title="Görünüm ayarları" onClick={() => setAppearanceOpen(!appearanceOpen)}><Palette size={17}/></button>{appearanceOpen && <section className="appearance-menu" id="appearance-menu" aria-label="Görünüm ayarları"><div className="appearance-title">Görünüm</div><div className="appearance-mode" role="group" aria-label="Tema"><button type="button" className={theme === "light" ? "selected" : ""} aria-pressed={theme === "light"} onClick={() => setTheme("light")}><Sun size={15}/>Açık</button><button type="button" className={theme === "dark" ? "selected" : ""} aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}><Moon size={15}/>Koyu</button></div><div className="appearance-caption">Renk seçeneği</div><div className="appearance-palettes" role="group" aria-label="Vurgu rengi">{appearancePalettes.map((option) => <button key={option.id} type="button" className={`appearance-palette ${palette === option.id ? "selected" : ""}`} aria-label={option.label} aria-pressed={palette === option.id} onClick={() => setPalette(option.id)}><span className="appearance-swatch" style={{ backgroundColor: option.color }}>{palette === option.id && <Check size={14}/>}</span><span>{option.label}</span></button>)}</div></section>}</div>{enabledModules.includes("calendar") && <button className="top-icon" aria-label="Takvim" title="Takvim" onClick={() => router.push("/calendar")}><CalendarDays size={17}/></button>}{canSeeNotifications && <button className="top-icon" aria-label="Bildirimler" title="Bildirimler" onClick={() => router.push("/notifications")}><Bell size={17}/></button>}<div className="top-divider"/><div className="top-date">{new Date().toLocaleDateString("tr-TR", { weekday: "short", day: "2-digit", month: "long" })}</div></header><main id="main-content" className="content" tabIndex={-1}>{noAccess && !(path.startsWith("/notifications") && canSeeNotifications) ? <section className="panel"><h1 className="page-title">Bu modüle erişiminiz yok</h1><p className="page-subtitle">Bu firma hesabında {currentModule?.label} modülü kapalı. Erişim için firma yöneticinizle görüşün.</p></section> : children}</main></div>
   </div>;
 }
