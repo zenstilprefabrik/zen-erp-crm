@@ -37,11 +37,16 @@ export function parseTenantModules(value: string | null | undefined): TenantModu
 
 export function parseUserModules(userValue: string | null | undefined, tenantValue: string | null | undefined, role: string): TenantModule[] {
   const available = parseTenantModules(tenantValue);
-  if (["ADMIN", "MANAGER", "DEPARTMENT_MANAGER"].includes(role) || userValue == null) return available;
+  if (["ADMIN", "MANAGER", "DEPARTMENT_MANAGER"].includes(role)) return available;
+  const roleModules: Partial<Record<string, TenantModule[]>> = {
+    SALES: ["dashboard", "customers", "meetings", "tasks", "offers", "orders"], ACCOUNTING: ["accounting", "customers"], PURCHASING: ["purchasing", "purchase-requests"],
+    TECHNICAL_OFFICE: ["technical-office"], COSTING: ["costing"], PRODUCTION: ["production"], PRODUCTION_PREFABRIC: ["production"], PRODUCTION_CONTAINER: ["production"], PRODUCTION_WORKER: ["production"],
+    QUALITY: ["quality"], ASSEMBLY: ["assembly"], SITE_CHIEF: ["assembly"], SHIPPING: ["shipping"],
+  };
   try {
-    const parsed: unknown = JSON.parse(userValue);
-    if (!Array.isArray(parsed)) return [];
-    return available.filter((module) => parsed.includes(module) || module === "purchase-requests");
+    const parsed: unknown = userValue == null ? [] : JSON.parse(userValue);
+    if (!Array.isArray(parsed)) return roleModules[role] ? available.filter((module) => roleModules[role]?.includes(module)) : [];
+    return available.filter((module) => parsed.includes(module) || roleModules[role]?.includes(module));
   } catch {
     return [];
   }

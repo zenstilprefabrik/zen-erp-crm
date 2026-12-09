@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSession, isManager } from "@/lib/auth";
-import { canActOnWorkflow, nextWorkflowStage, orderWorkflowStages, workflowDepartmentForStage, workflowLabels, type OrderWorkflowStage } from "@/lib/order-workflow";
+import { canActOnWorkflow, nextWorkflowStage, orderWorkflowStages, productionUnitForTypes, workflowDepartmentForStage, workflowLabels, type OrderWorkflowStage } from "@/lib/order-workflow";
 import { originAllowed } from "@/lib/http-security";
 import { notifyWorkflowByEmail } from "@/lib/tenant-mail";
 
@@ -17,7 +17,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const order = await db.salesOrder.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, number: true, userId: true, orderType: true, workflowStage: true, workflowReturnStage: true, freightResponsibility: true, customerId: true, amount: true, requiredAdvanceAmount: true, items: { select: { productType: true } } } });
   if (!order) return Response.json({ message: "Sipariş bulunamadı veya erişim yetkiniz yok." }, { status: 404 });
   const current = order.workflowStage as OrderWorkflowStage;
-  if (!canActOnWorkflow(user.role, current) || (user.role === "SALES" && order.userId !== user.id && !isManager(user.role))) return Response.json({ message: "Bu aşamada işlem yapma yetkiniz bulunmuyor." }, { status: 403 });
+  const productTypes = order.items.map((item) => item.productType);
+  if (!canActOnWorkflow(user.role, current, productTypes) || (user.role === "SALES" && order.userId !== user.id && !isManager(user.role))) return Response.json({ message: "Bu aşamada işlem yapma yetkiniz bulunmuyor." }, { status: 403 });
   const isPrefab = order.items.some((item) => item.productType === "PREFABRIC");
   if (!nextWorkflowStage(current, parsed.data.toStage, order.orderType, parsed.data.freightResponsibility || order.freightResponsibility, order.workflowReturnStage as OrderWorkflowStage | null, isPrefab)) return Response.json({ message: "Bu aşamadan seçilen adıma geçiş yapılamaz." }, { status: 409 });
   if (current === "BETON_FOTO" && parsed.data.toStage === "URETIM_SIRASI") return Response.json({ message: "Beton fotoğrafını yükleyin; sipariş fotoğraf yüklendiğinde otomatik olarak üretim sırasına alınır." }, { status: 409 });
@@ -42,8 +43,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const updated = await tx.salesOrder.update({ where: { id: order.id }, data: { workflowStage: stage, workflowReturnStage: returnStage, ...(parsed.data.freightResponsibility ? { freightResponsibility: parsed.data.freightResponsibility } : {}) } });
     await tx.orderWorkflowEvent.create({ data: { tenantId: user.tenantId, orderId: order.id, actorId: user.id, fromStage: current, toStage: stage, note: parsed.data.note?.trim() || null } });
     await tx.auditLog.create({ data: { tenantId: user.tenantId, userId: user.id, entity: "order", entityId: order.id, action: "WORKFLOW_STAGE_CHANGED", changes: JSON.stringify({ from: current, to: stage, note: parsed.data.note?.trim() || null }) } });
-    const stageRole: Record<string, string[]> = { TEKNIK_OFIS: ["TECHNICAL_OFFICE"], MALIYET: ["COSTING"], MUHASEBE_AVANS: ["ACCOUNTING"], MUHASEBE_KALAN: ["ACCOUNTING"], SATINALMA: ["PURCHASING"], MALZEME_BEKLENIYOR: ["PURCHASING"], MALZEME_TESLIM: ["PURCHASING"], BETON_FOTO: [], URETIM_SIRASI: ["PRODUCTION"], URETIM: ["PRODUCTION", "PRODUCTION_WORKER"], KALITE_KONTROL: ["QUALITY"], SAHA_KALITE_KONTROL: ["QUALITY"], SATIS_SEVK: [], SATIS_DUZELTME: [], MONTAJ_HAZIRLIK: ["ASSEMBLY"], SAHA_MONTAJ: ["ASSEMBLY", "SITE_CHIEF", "PRODUCTION_WORKER"], SEVK: ["SHIPPING"], MUSTERI_ARACI_BEKLENIYOR: [], MUSTERI_ARACI_YUKLENDI: ["SHIPPING"], TAMAMLANDI: ["ADMIN"] };
-    const roles = stageRole[stage] ?? [];
+    const stageRole: Record<string, string[]> = { TEKNIK_OFIS: ["TECHNICAL_OFFICE"], MALIYET: ["COSTING"], MUHASEBE_AVANS: ["ACCOUNTING"], MUHASEBE_KALAN: ["ACCOUNTING"], SATINALMA: ["PURCHASING"], MALZEME_BEKLENIYOR: ["PURCHASING"], MALZEME_TESLIM: ["PURCHASING"], BETON_FOTO: [], URETIM_SIRASI: [], URETIM: ["PRODUCTION_WORKER"], KALITE_KONTROL: ["QUALITY"], SAHA_KALITE_KONTROL: ["QUALITY"], SATIS_SEVK: [], SATIS_DUZELTME: [], MONTAJ_HAZIRLIK: ["ASSEMBLY"], SAHA_MONTAJ: ["ASSEMBLY", "SITE_CHIEF", "PRODUCTION_WORKER"], SEVK: ["SHIPPING"], MUSTERI_ARACI_BEKLENIYOR: [], MUSTERI_ARACI_YUKLENDI: ["SHIPPING"], TAMAMLANDI: ["ADMIN"] };
+    const productionRole = productionUnitForTypes(productTypes);
+    const roles = ["URETIM_SIRASI", "URETIM"].includes(stage) ? [...(stage === "URETIM" ? [productionRole, "PRODUCTION_WORKER"] : [productionRole])] : stageRole[stage] ?? [];
     const recipients = roles.length
       ? await tx.user.findMany({ where: { tenantId: user.tenantId, active: true, role: { in: roles } }, select: { id: true } })
       : ["BETON_FOTO", "SATIS_SEVK", "SATIS_DUZELTME", "MUSTERI_ARACI_BEKLENIYOR"].includes(stage)
@@ -52,8 +54,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     for (const recipient of recipients) await tx.notification.create({ data: { tenantId: user.tenantId, userId: recipient.id, title: "Sipariş iş akışı güncellendi", message: `${order.number} siparişi yeni aşamaya geçti.`, kind: "ORDER_WORKFLOW", dedupeKey: `workflow:${order.id}:${stage}:${Date.now()}:${recipient.id}` } });
     return updated;
   });
-  const stageRole: Record<string, string[]> = { TECHNICAL_OFFICE: ["TECHNICAL_OFFICE"], COSTING: ["COSTING"], ACCOUNTING: ["ACCOUNTING"], PURCHASING: ["PURCHASING"], PRODUCTION: ["PRODUCTION", "PRODUCTION_WORKER"], QUALITY: ["QUALITY"], ASSEMBLY: ["ASSEMBLY"], SHIPPING: ["SHIPPING"], SALES: [] };
-  const emailRoles = stageRole[workflowDepartmentForStage(stage)] || [];
+  const productionRole = productionUnitForTypes(productTypes);
+  const stageRole: Record<string, string[]> = { TECHNICAL_OFFICE: ["TECHNICAL_OFFICE"], COSTING: ["COSTING"], ACCOUNTING: ["ACCOUNTING"], PURCHASING: ["PURCHASING"], PRODUCTION: [productionRole, ...(stage === "URETIM" ? ["PRODUCTION_WORKER"] : [])], PRODUCTION_PREFABRIC: ["PRODUCTION_PREFABRIC"], PRODUCTION_CONTAINER: ["PRODUCTION_CONTAINER"], QUALITY: ["QUALITY"], ASSEMBLY: ["ASSEMBLY"], SHIPPING: ["SHIPPING"], SALES: [] };
+  const emailRoles = stageRole[workflowDepartmentForStage(stage, productionRole)] || [];
   await notifyWorkflowByEmail(user.tenantId, order.number, workflowLabels[stage], emailRoles, emailRoles.length ? undefined : order.userId);
   return Response.json({ order: { id: result.id, workflowStage: result.workflowStage, workflowReturnStage: result.workflowReturnStage } });
 }

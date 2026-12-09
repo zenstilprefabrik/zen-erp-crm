@@ -9,7 +9,7 @@ export async function GET() {
   const now = new Date(); const startMonth = istanbulMonthStart(now); const today = istanbulStartOfDay(now); const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
   const customers = { tenantId: user.tenantId, archivedAt: null, ...scope };
   const meetingScope = { tenantId: user.tenantId, ...(isManager(user.role) ? {} : { customer: { ownerId: user.id } }) };
-  const taskScope = { tenantId: user.tenantId, ...(isManager(user.role) ? {} : { assigneeId: user.id }) };
+  const taskScope = { tenantId: user.tenantId, ...(isManager(user.role) ? {} : user.role === "SALES" ? { customer: { ownerId: user.id } } : { assigneeId: user.id }) };
   const offerScope = { tenantId: user.tenantId, ...(isManager(user.role) ? {} : { customer: { ownerId: user.id } }) };
   const [totalCustomers, activeCustomers, newThisMonth, monthMeetings, todayMeetings, todayTasks, overdueTasks, pendingOffers, wonOffers, lostOffers, orderedOffers, recentCustomers, upcomingTasks, recentMeetings, upcomingMeetings, trend, offerTotal, converted, concludedOffers] = await Promise.all([
     db.customer.count({ where: customers }), db.customer.count({ where: { ...customers, status: { not: "PASIF" } } }), db.customer.count({ where: { ...customers, createdAt: { gte: startMonth } } }), db.meeting.count({ where: { ...meetingScope, happenedAt: { gte: startMonth } } }), db.meeting.count({ where: { ...meetingScope, happenedAt: { gte: today, lt: tomorrow } } }),

@@ -14,16 +14,23 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ message: "Üretim adımı bilgilerini kontrol edin." }, { status: 400 });
   const { id } = await context.params;
-  const task = await db.productionTask.findFirst({ where: { id, tenantId: user.tenantId }, include: { job: { select: { orderId: true, order: { select: { userId: true } } } } } });
+  const task = await db.productionTask.findFirst({ where: { id, tenantId: user.tenantId }, include: { job: { select: { orderId: true, order: { select: { userId: true, items: { select: { productType: true } } } } } } } });
   if (!task) return Response.json({ message: "Üretim adımı bulunamadı." }, { status: 404 });
+  if (user.role === "PRODUCTION_PREFABRIC" && !task.job.order.items.some((item) => item.productType === "PREFABRIC")) return Response.json({ message: "Bu sipariş prefabrik üretim birimine ait değil." }, { status: 403 });
+  if (user.role === "PRODUCTION_CONTAINER" && task.job.order.items.some((item) => item.productType === "PREFABRIC")) return Response.json({ message: "Bu sipariş konteyner üretim birimine ait değil." }, { status: 403 });
   const manager = isManager(user.role) || user.role === "DEPARTMENT_MANAGER";
   const assignedWorker = task.assignedToId === user.id;
-  const departmentLead = task.department === "ASSEMBLY" ? ["ASSEMBLY", "SITE_CHIEF"].includes(user.role) : user.role === "PRODUCTION";
+  const departmentLead = task.department === "ASSEMBLY" ? ["ASSEMBLY", "SITE_CHIEF", "PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER"].includes(user.role) : ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER"].includes(user.role);
   if (!manager && !assignedWorker && !departmentLead) return Response.json({ message: "Bu üretim adımında işlem yetkiniz bulunmuyor." }, { status: 403 });
   const data = parsed.data;
   if (data.assignedToId !== undefined) {
     if (!manager && !departmentLead) return Response.json({ message: "Personel atama yetkiniz bulunmuyor." }, { status: 403 });
-    if (data.assignedToId && !await db.user.findFirst({ where: { id: data.assignedToId, tenantId: user.tenantId, active: true }, select: { id: true } })) return Response.json({ message: "Personel bulunamadı." }, { status: 400 });
+    if (data.assignedToId) {
+      const assignee = await db.user.findFirst({ where: { id: data.assignedToId, tenantId: user.tenantId, active: true }, select: { id: true, role: true } });
+      if (!assignee) return Response.json({ message: "Personel bulunamadı." }, { status: 400 });
+      const teamRoles = task.department === "ASSEMBLY" ? ["ASSEMBLY", "SITE_CHIEF"] : user.role === "PRODUCTION_PREFABRIC" ? ["PRODUCTION_PREFABRIC", "PRODUCTION_WORKER"] : user.role === "PRODUCTION_CONTAINER" ? ["PRODUCTION_CONTAINER", "PRODUCTION_WORKER"] : [];
+      if (teamRoles.length && !teamRoles.includes(assignee.role)) return Response.json({ message: "Personel başka üretim birimine ait." }, { status: 403 });
+    }
   }
   const now = new Date();
   const update: { status?: string; assignedToId?: string | null; note?: string | null; startedAt?: Date; completedAt?: Date } = {};

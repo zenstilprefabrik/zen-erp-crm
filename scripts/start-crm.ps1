@@ -15,8 +15,17 @@ if ($nodeVersion -lt [Version]"20.9") {
 }
 
 if (-not (Test-Path -LiteralPath ".env")) {
-  $sessionKey = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-  @("DATABASE_URL=`"file:./dev.db`"", "SESSION_SECRET=`"$sessionKey`"") | Set-Content -LiteralPath ".env" -Encoding utf8
+  # Keep this compatible with Windows PowerShell 5.1 and .NET Framework.
+  $randomBytes = New-Object byte[] 32
+  $randomGenerator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  try {
+    $randomGenerator.GetBytes($randomBytes)
+  } finally {
+    $randomGenerator.Dispose()
+  }
+  $sessionKey = [BitConverter]::ToString($randomBytes).Replace("-", "")
+  $envLines = @("DATABASE_URL=`"file:./dev.db`"", "SESSION_SECRET=`"$sessionKey`"")
+  [System.IO.File]::WriteAllLines((Join-Path (Get-Location) ".env"), $envLines, (New-Object System.Text.UTF8Encoding($false)))
 }
 
 Write-Host "Gerekli dosyalar hazırlanıyor…" -ForegroundColor Green

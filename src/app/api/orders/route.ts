@@ -4,7 +4,6 @@ import { getModuleSession, getSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 import { originAllowed } from "@/lib/http-security";
 import { removeSalesDocuments, storeSalesDocuments } from "@/lib/sales-document-files";
-import { productionTaskTemplates, fieldTaskTemplates } from "@/lib/order-workflow";
 import { canActOnWorkflow, orderWorkflowStages } from "@/lib/order-workflow";
 import { notifyWorkflowByEmail } from "@/lib/tenant-mail";
 
@@ -43,19 +42,20 @@ export async function GET(request: Request) {
   const status = params.get("status");
   const stage = params.get("workflow");
   const workflowStage = stage && orderWorkflowStages.includes(stage as typeof orderWorkflowStages[number]) ? stage : null;
-  const roleStages: Record<string, string[]> = { TECHNICAL_OFFICE: ["TEKNIK_OFIS", "IADE_DUZELTME"], COSTING: ["MALIYET"], ACCOUNTING: ["MUHASEBE_AVANS", "MUHASEBE_KALAN"], PURCHASING: ["SATINALMA", "MALZEME_BEKLENIYOR", "MALZEME_TESLIM"], QUALITY: ["KALITE_KONTROL", "SAHA_KALITE_KONTROL"], ASSEMBLY: ["MONTAJ_HAZIRLIK", "SAHA_MONTAJ"], SHIPPING: ["SEVK", "MUSTERI_ARACI_YUKLENDI"], SALES: ["SATIS_SEVK", "BETON_FOTO", "SATIS_DUZELTME", "MUSTERI_ARACI_BEKLENIYOR"], PRODUCTION: ["URETIM_SIRASI", "URETIM"], DEPARTMENT_MANAGER: [...orderWorkflowStages] };
+  const roleStages: Record<string, string[]> = { TECHNICAL_OFFICE: ["TEKNIK_OFIS", "IADE_DUZELTME"], COSTING: ["MALIYET"], ACCOUNTING: ["MUHASEBE_AVANS", "MUHASEBE_KALAN"], PURCHASING: ["SATINALMA", "MALZEME_BEKLENIYOR", "MALZEME_TESLIM"], QUALITY: ["KALITE_KONTROL", "SAHA_KALITE_KONTROL"], ASSEMBLY: ["MONTAJ_HAZIRLIK", "SAHA_MONTAJ"], SHIPPING: ["SEVK", "MUSTERI_ARACI_YUKLENDI"], SALES: ["SATIS_SEVK", "BETON_FOTO", "SATIS_DUZELTME", "MUSTERI_ARACI_BEKLENIYOR"], PRODUCTION: ["URETIM_SIRASI", "URETIM"], PRODUCTION_PREFABRIC: ["URETIM_SIRASI", "URETIM"], PRODUCTION_CONTAINER: ["URETIM_SIRASI", "URETIM"], DEPARTMENT_MANAGER: [...orderWorkflowStages] };
   const isWorkflowRole = workflowStage ? canActOnWorkflow(user.role, workflowStage as typeof orderWorkflowStages[number]) : Boolean(roleStages[user.role]?.length);
   if (!user.modules?.includes("orders") && !isWorkflowRole && user.role !== "ADMIN" && user.role !== "MANAGER") return Response.json({ message: "Bu modüle erişiminiz yok." }, { status: 403 });
   const stageConstraint = workflowStage ? { workflowStage } : !user.modules?.includes("orders") && roleStages[user.role] ? { workflowStage: { in: roleStages[user.role] } } : {};
-  const visibility = isManager(user.role) || user.role === "PRODUCTION" || user.role === "PRODUCTION_WORKER" || user.role === "DEPARTMENT_MANAGER" || (isWorkflowRole && user.role !== "SALES")
+  const productionItemFilter = user.role === "PRODUCTION_PREFABRIC" ? { items: { some: { productType: "PREFABRIC" } } } : user.role === "PRODUCTION_CONTAINER" ? { items: { some: { OR: [{ productType: { not: "PREFABRIC" } }, { productType: null }] } } } : {};
+  const visibility = isManager(user.role) || ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "PRODUCTION_WORKER", "DEPARTMENT_MANAGER"].includes(user.role) || (isWorkflowRole && user.role !== "SALES")
     ? { tenantId: user.tenantId }
     : { tenantId: user.tenantId, userId: user.id };
-  const where = { ...visibility, ...(status ? { status } : {}), ...stageConstraint };
+  const where = { ...visibility, ...(status ? { status } : {}), ...stageConstraint, ...productionItemFilter };
   if (user.role === "PRODUCTION") {
     const orders = await db.salesOrder.findMany({ where, select: { id: true, userId: true, number: true, orderDate: true, dueDate: true, status: true, workflowStage: true, orderType: true, items: { select: { id: true, name: true, description: true, quantity: true, unit: true } }, production: { select: { id: true, number: true, status: true, plannedEndAt: true } } }, orderBy: { orderDate: "desc" }, take: 200 });
     return Response.json({ orders, total: orders.length }, { headers: { "Cache-Control": "private, no-store" } });
   }
-  const sensitiveOperations = ["PRODUCTION", "PRODUCTION_WORKER", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "TECHNICAL_OFFICE"].includes(user.role);
+  const sensitiveOperations = ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "PRODUCTION_WORKER", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "TECHNICAL_OFFICE"].includes(user.role);
   if (sensitiveOperations) {
     const [orders, total] = await Promise.all([
       db.salesOrder.findMany({ where, select: { id: true, userId: true, number: true, orderDate: true, dueDate: true, status: true, workflowStage: true, orderType: true, freightResponsibility: true, notes: true, items: { select: { id: true, name: true, description: true, quantity: true, unit: true, productType: true, productSubtype: true, dimensions: true } }, documents: documentSummary, production: { select: { id: true, number: true, status: true, plannedEndAt: true } }, workflowEvents: { orderBy: { createdAt: "desc" }, take: 8, include: { actor: { select: { name: true } } } } }, orderBy: { orderDate: "desc" }, take: 200 }),
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
     return Response.json({ orders, total }, { headers: { "Cache-Control": "private, no-store" } });
   }
   const canViewCosts = ["ADMIN", "MANAGER", "COSTING"].includes(user.role);
-  const canViewPayments = ["ADMIN", "MANAGER", "ACCOUNTING", "PURCHASING"].includes(user.role);
+  const canViewPayments = ["ADMIN", "MANAGER", "ACCOUNTING"].includes(user.role);
   const paymentInclude = canViewPayments ? { payments: { orderBy: { paidAt: "desc" as const }, include: { user: { select: { name: true } } } } } : {};
   const [orders, total] = await Promise.all([
     db.salesOrder.findMany({ where, include: { customer: { select: { id: true, name: true, code: true } }, user: { select: { name: true } }, items: canViewCosts ? true : { select: { id: true, name: true, description: true, quantity: true, unit: true, unitPrice: true, total: true, productType: true, productSubtype: true, dimensions: true } }, documents: documentSummary, offer: { select: { id: true, number: true } }, production: { select: { id: true, number: true, status: true, plannedEndAt: true } }, workflowEvents: { orderBy: { createdAt: "desc" }, take: 8, include: { actor: { select: { name: true } } } }, ...paymentInclude }, orderBy: { orderDate: "desc" }, take: 200 }),
@@ -155,7 +155,7 @@ export async function POST(request: Request) {
           status: "ONAYLANDI", workflowStage: "TEKNIK_OFIS", customerAdvanceAmount: data.customerAdvanceAmount, requiredAdvanceAmount: data.requiredAdvanceAmount, freightResponsibility: data.freightResponsibility, orderType: data.orderType, notes: data.notes?.trim() || null, amount, currency: offer?.currency || "TRY",
           items: { create: items },
           documents: { create: stored.map(({ fullPath: _fullPath, ...document }) => ({ ...document, tenantId: user.tenantId, customerId: customer.id, userId: user.id })) },
-          production: { create: { tenantId: user.tenantId, number: `URT-${year}-${String(jobCount + 1).padStart(4, "0")}`, status: "PLANLANDI", tasks: { create: buildTaskList(items, data.orderType, user.tenantId) } } },
+          ...(data.orderType !== "S" ? { production: { create: { tenantId: user.tenantId, number: `URT-${year}-${String(jobCount + 1).padStart(4, "0")}`, status: "PLANLANDI" } } } : {}),
           workflowEvents: { create: { tenantId: user.tenantId, actorId: user.id, toStage: "TEKNIK_OFIS", note: "Sipariş teknik ofis onayına gönderildi." } },
           ...(data.customerAdvanceAmount > 0 && advancePaidAt ? { payments: { create: { tenantId: user.tenantId, userId: user.id, kind: "ADVANCE", amount: data.customerAdvanceAmount, method: data.advanceMethod, paidAt: advancePaidAt } } } : {}),
         },
@@ -176,26 +176,4 @@ export async function POST(request: Request) {
     console.error("Order creation failed", error);
     return Response.json({ message: "Sipariş kaydedilemedi. Aynı müşteri veya teklif için tekrar deneyin." }, { status: 409 });
   }
-}
-
-function buildTaskList(items: Array<{ name: string; productType?: string | null; productSubtype?: string | null }>, orderType: string, tenantId: string) {
-  const types = new Set(items.map((item) => item.productType).filter((type): type is string => Boolean(type)));
-  const rows: Array<{ tenantId: string; name: string; department: string; sortOrder: number; optional: boolean }> = [];
-  let sortOrder = 0;
-  for (const type of types) {
-    const template = productionTaskTemplates[type];
-    if (template) for (const name of template.tasks) rows.push({ tenantId, name, department: "PRODUCTION", sortOrder: sortOrder++, optional: false });
-    const features = items.filter((item) => item.productType === type).map((item) => `${item.name} ${item.productSubtype || ""}`).join(" ").toLocaleLowerCase("tr-TR");
-    if (type === "CONTAINER" && features.includes("yükseltilmiş çatı")) rows.push({ tenantId, name: "Yükseltilmiş çatı imalatı", department: "PRODUCTION", sortOrder: sortOrder++, optional: false });
-    if (type === "CONTAINER" && features.includes("ek çatı")) for (const name of ["Ek çatı makas imalatı", "Ek çatı mapa montajı", "Ek çatı sac montajı", "Ek çatı saçak ve mahya montajı"]) rows.push({ tenantId, name, department: "PRODUCTION", sortOrder: sortOrder++, optional: false });
-  }
-  if (orderType === "M" || orderType === "MA") {
-    for (const type of types) for (const name of fieldTaskTemplates[type] || []) {
-      const optional = type === "PREFABRIC"
-        ? ["Arakat montajı", "Merdiven montajı", "Asma tavan montajı", "Vitrifiye montajı", "Zemin kaplaması", "Şap işi", "Mobilya işi"].includes(name)
-        : !["Konteynerlerin birleştirilmesi", "İç birleşim elemanlarının montajı"].includes(name);
-      rows.push({ tenantId, name, department: "ASSEMBLY", sortOrder: sortOrder++, optional });
-    }
-  }
-  return rows;
 }

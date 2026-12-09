@@ -7,7 +7,7 @@ import { originAllowed } from "@/lib/http-security";
 
 const moduleSchema = z.array(z.enum([...allTenantModules] as [TenantModule, ...TenantModule[]]));
 const schema = z.object({
-  role: z.enum(["MANAGER", "SALES", "ACCOUNTING", "TECHNICAL_OFFICE", "COSTING", "PURCHASING", "PRODUCTION", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "PRODUCTION_WORKER", "DEPARTMENT_MANAGER", "OTHER"]).optional(),
+  role: z.enum(["MANAGER", "SALES", "ACCOUNTING", "TECHNICAL_OFFICE", "COSTING", "PURCHASING", "PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "PRODUCTION_WORKER", "DEPARTMENT_MANAGER", "OTHER"]).optional(),
   active: z.boolean().optional(),
   modules: moduleSchema.optional(),
   name: z.string().trim().min(2).max(100).optional(),
@@ -44,7 +44,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
     ...(parsed.data.email !== undefined ? { email: parsed.data.email.toLowerCase() } : {}),
     ...(parsed.data.password ? { passwordHash: await hash(parsed.data.password, 12) } : {}),
-    ...(modules !== undefined ? { enabledModules: JSON.stringify(availableModules.filter((module) => modules.includes(module) || module === "purchase-requests")) } : {}),
+    ...(modules !== undefined ? { enabledModules: JSON.stringify(availableModules.filter((module) => modules.includes(module))) } : {}),
   };
   let result;
   try {

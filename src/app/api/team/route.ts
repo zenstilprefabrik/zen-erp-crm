@@ -9,7 +9,7 @@ const schema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.email(),
   password: z.string().min(12).max(100),
-  role: z.enum(["MANAGER", "SALES", "ACCOUNTING", "TECHNICAL_OFFICE", "COSTING", "PURCHASING", "PRODUCTION", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "PRODUCTION_WORKER", "DEPARTMENT_MANAGER", "OTHER"]).default("SALES"),
+  role: z.enum(["MANAGER", "SALES", "ACCOUNTING", "TECHNICAL_OFFICE", "COSTING", "PURCHASING", "PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "PRODUCTION_WORKER", "DEPARTMENT_MANAGER", "OTHER"]).default("SALES"),
   modules: moduleSchema.optional(),
 });
 
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   if (user.role === "ADMIN" && !data.modules?.length) return Response.json({ message: "Personele en az bir modül erişimi seçin." }, { status: 400 });
   const available = (user.modules ?? []) as TenantModule[];
   // A manager may create the account, but only the company administrator grants module access.
-  const modules = user.role === "ADMIN" ? available.filter((module) => data.modules?.includes(module) || module === "purchase-requests") : [];
+  const modules = user.role === "ADMIN" ? available.filter((module) => data.modules?.includes(module)) : [];
   try {
     const created = await db.user.create({
       data: { tenantId: user.tenantId, name: data.name, email: data.email.toLowerCase(), passwordHash: await hash(data.password, 12), role: data.role, enabledModules: JSON.stringify(modules) },

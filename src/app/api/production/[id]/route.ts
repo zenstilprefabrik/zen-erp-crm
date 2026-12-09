@@ -17,15 +17,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
   const user = await getModuleSession("production");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
-  const canManage = isManager(user.role) || user.role === "PRODUCTION";
+  const canManage = isManager(user.role) || ["DEPARTMENT_MANAGER", "PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER"].includes(user.role);
   if (!canManage) return Response.json({ message: "Üretim planını güncelleme yetkiniz bulunmuyor." }, { status: 403 });
   const { id } = await context.params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ message: "Üretim bilgilerini kontrol edin." }, { status: 400 });
-  const before = await db.productionJob.findFirst({ where: { id, tenantId: user.tenantId }, include: { order: true } });
+  const before = await db.productionJob.findFirst({ where: { id, tenantId: user.tenantId }, include: { order: { include: { items: { select: { productType: true } } } } } });
   if (!before) return Response.json({ message: "Üretim emri bulunamadı." }, { status: 404 });
+  if (user.role === "PRODUCTION_PREFABRIC" && !before.order.items.some((item) => item.productType === "PREFABRIC")) return Response.json({ message: "Bu sipariş prefabrik üretim birimine ait değil." }, { status: 403 });
+  if (user.role === "PRODUCTION_CONTAINER" && before.order.items.some((item) => item.productType === "PREFABRIC")) return Response.json({ message: "Bu sipariş konteyner üretim birimine ait değil." }, { status: 403 });
   const data = parsed.data;
-  if (["TAMAMLANDI", "KALITE_KONTROL"].includes(data.status || "")) {
+  if (data.status === "KALITE_KONTROL") {
     const openTasks = await db.productionTask.count({ where: { tenantId: user.tenantId, jobId: id, status: { not: "TAMAMLANDI" } } });
     if (openTasks > 0) return Response.json({ message: "Kalite kontrolüne göndermeden önce eklenmiş tüm üretim iş kalemlerini tamamlayın." }, { status: 409 });
   }
@@ -33,7 +35,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const update: { status?: string; assignedToId?: string | null; plannedStartAt?: Date | null; plannedEndAt?: Date | null; startedAt?: Date | null; completedAt?: Date | null; notes?: string | null } = {};
   if (data.status) update.status = data.status;
   if (data.assignedToId !== undefined) {
-    if (data.assignedToId && !(await db.user.findFirst({ where: { id: data.assignedToId, tenantId: user.tenantId, active: true }, select: { id: true } }))) return Response.json({ message: "Sorumlu personel bulunamadı." }, { status: 400 });
+    if (data.assignedToId) {
+      const assignee = await db.user.findFirst({ where: { id: data.assignedToId, tenantId: user.tenantId, active: true }, select: { id: true, role: true } });
+      if (!assignee) return Response.json({ message: "Sorumlu personel bulunamadı." }, { status: 400 });
+      const teamRoles = user.role === "PRODUCTION_PREFABRIC" ? ["PRODUCTION_PREFABRIC", "PRODUCTION_WORKER"] : user.role === "PRODUCTION_CONTAINER" ? ["PRODUCTION_CONTAINER", "PRODUCTION_WORKER"] : [];
+      if (teamRoles.length && !teamRoles.includes(assignee.role)) return Response.json({ message: "Personel başka üretim birimine ait." }, { status: 403 });
+    }
     update.assignedToId = data.assignedToId;
   }
   try {
@@ -65,7 +72,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return job;
   });
   if (enteredQuality) await notifyWorkflowByEmail(user.tenantId, before.order.number, "Kalite Kontrol", ["QUALITY"]);
-  if (user.role === "PRODUCTION") {
+  if (["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER"].includes(user.role)) {
     const { amount: _amount, customer: _customer, items, ...safeOrder } = result.order;
     const safeItems = items.map(({ unitPrice: _unitPrice, total: _total, ...item }) => item);
     return Response.json({ job: { ...result, order: { ...safeOrder, items: safeItems } } });

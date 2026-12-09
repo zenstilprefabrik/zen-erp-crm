@@ -10,9 +10,9 @@ type Person = { id: string; name: string; email: string; role: string; active: b
 type FormState = { name: string; email: string; password: string; role: string; modules: string[] };
 type EditState = { name: string; email: string; password: string; role: string };
 type MailForm = { host: string; port: string; security: string; username: string; password: string; fromName: string; fromAddress: string; passwordConfigured: boolean };
-const emptyForm = (): FormState => ({ name: "", email: "", password: "", role: "SALES", modules: ["purchase-requests"] });
+const emptyForm = (): FormState => ({ name: "", email: "", password: "", role: "SALES", modules: [] });
 const emptyMail = (): MailForm => ({ host: "", port: "587", security: "STARTTLS", username: "", password: "", fromName: "", fromAddress: "", passwordConfigured: false });
-const roles: Record<string, string> = { ADMIN: "Firma Yöneticisi", MANAGER: "Satış Müdürü", SALES: "Satış Temsilcisi", ACCOUNTING: "Muhasebe", TECHNICAL_OFFICE: "Teknik Ofis", COSTING: "Maliyet Birimi", PURCHASING: "Satın Alma", PRODUCTION: "Üretim", QUALITY: "Kalite Kontrol", ASSEMBLY: "Montaj Birimi", SHIPPING: "Sevk Birimi", SITE_CHIEF: "Şantiye Şefi", PRODUCTION_WORKER: "Üretim Personeli", DEPARTMENT_MANAGER: "Bölüm Müdürü", OTHER: "Diğer" };
+const roles: Record<string, string> = { ADMIN: "Firma Yöneticisi", MANAGER: "Satış Müdürü", SALES: "Satış Temsilcisi", ACCOUNTING: "Muhasebe", TECHNICAL_OFFICE: "Teknik Ofis", COSTING: "Maliyet Birimi", PURCHASING: "Satın Alma", PRODUCTION: "Üretim (Eski rol)", PRODUCTION_PREFABRIC: "Prefabrik Üretim", PRODUCTION_CONTAINER: "Konteyner Üretim", QUALITY: "Kalite Kontrol", ASSEMBLY: "Montaj Birimi", SHIPPING: "Sevk Birimi", SITE_CHIEF: "Şantiye Şefi", PRODUCTION_WORKER: "Üretim Personeli", DEPARTMENT_MANAGER: "Bölüm Müdürü", OTHER: "Diğer" };
 
 export function SettingsPage({ user }: { user: SessionUser }) {
   const [users, setUsers] = useState<Person[]>([]);
@@ -53,6 +53,8 @@ export function SettingsPage({ user }: { user: SessionUser }) {
       setMailError("E-posta ayarlarına ulaşılamadı. Sunucu bağlantısını kontrol edip yeniden deneyin.");
     }
   }
+  // Load the protected settings data when an authorized manager opens the page.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (allowed) { void load(); void loadMail(); } }, [allowed]);
 
   async function saveMail(event: FormEvent<HTMLFormElement>) {
@@ -104,7 +106,6 @@ export function SettingsPage({ user }: { user: SessionUser }) {
 
   function openModules(person: Person) { setSelectedModules([...person.modules]); setModulePerson(person); }
   function toggleModule(value: string, selected: string[], setSelected: (values: string[]) => void) {
-    if (value === "purchase-requests") return;
     setSelected(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
   }
   async function saveModules(event: FormEvent) {
@@ -149,7 +150,7 @@ export function SettingsPage({ user }: { user: SessionUser }) {
 }
 
 function ModuleChoices({ modules, selected, onToggle }: { modules: readonly { id: string; label: string }[]; selected: string[]; onToggle: (module: string) => void }) {
-  return <fieldset className="user-module-options"><legend>Modül erişimleri</legend>{modules.length ? modules.map((module) => <label key={module.id}><input type="checkbox" checked={selected.includes(module.id)} disabled={module.id === "purchase-requests"} onChange={() => onToggle(module.id)}/>{module.label}{module.id === "purchase-requests" ? " (tüm kullanıcılar için açık)" : ""}</label>) : <span>Firma yöneticisine açık modül bulunmuyor.</span>}</fieldset>;
+  return <fieldset className="user-module-options"><legend>Modül erişimleri</legend>{modules.length ? modules.map((module) => <label key={module.id}><input type="checkbox" checked={selected.includes(module.id)}  onChange={() => onToggle(module.id)}/>{module.label}</label>) : <span>Firma yöneticisine açık modül bulunmuyor.</span>}</fieldset>;
 }
 
 function SettingField({ label, children }: { label: string; children: ReactNode }) { return <div className="field"><label><span className="field-label-copy">{label}</span>{children}</label></div>; }

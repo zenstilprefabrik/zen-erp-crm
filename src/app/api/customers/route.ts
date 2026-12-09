@@ -5,7 +5,7 @@ import { originAllowed } from "@/lib/http-security";
 
 const customerSchema = z.object({
   name: z.string().trim().min(2).max(180), type: z.enum(["FIRMA", "SAHIS", "KAMU", "BAYI", "DIGER"]).default("FIRMA"), contactName: z.string().trim().max(120).optional(),
-  phone: z.string().trim().max(40).optional(), alternatePhone: z.string().trim().max(40).optional(), email: z.union([z.email(), z.literal("")]).optional(), website: z.string().trim().max(180).optional(),
+  phone: z.string().trim().min(1, "Telefon numarası zorunludur.").max(40), alternatePhone: z.string().trim().max(40).optional(), email: z.union([z.email(), z.literal("")]).optional(), website: z.string().trim().max(180).optional(),
   city: z.string().trim().max(100).optional(), district: z.string().trim().max(100).optional(), address: z.string().trim().max(500).optional(), postalCode: z.string().trim().max(20).optional(), country: z.string().trim().max(100).optional(),
   taxOffice: z.string().trim().max(120).optional(), taxNumber: z.union([z.literal(""), z.string().regex(/^\d{10}$/)]).optional(), identityNumber: z.union([z.literal(""), z.string().regex(/^\d{11}$/)]).optional(), source: z.union([z.enum(["Telefon görüşmesi", "Şube ziyareti", "Şantiye ziyareti", "Müşteri adresi"]), z.literal("")]).optional(), industry: z.string().trim().max(120).optional(),
   category: z.enum(["POTANSIYEL", "AKTIF", "PASIF", "ONEMLI"]).default("POTANSIYEL"), status: z.enum(["YENI", "GORUSULUYOR", "TEKLIF_VERILDI", "SIPARIS_VERILDI", "PASIF"]).default("YENI"), description: z.string().max(3000).optional(), ownerId: z.string().optional(), allowDuplicate: z.boolean().optional(),
@@ -23,9 +23,10 @@ export async function GET(request: Request) {
   const q = searchParams.get("q")?.trim();
   const status = searchParams.get("status");
   const city = searchParams.get("city");
+  const canViewAll = isManager(user.role) || user.role === "ACCOUNTING";
   const where: Record<string, unknown> = { tenantId: user.tenantId, archivedAt: null };
-  if (!isManager(user.role)) where.ownerId = user.id;
-  if (q) where.OR = ["name", "code", "contactName", "phone", "email", ...(isManager(user.role) ? ["taxNumber"] : [])].map((field) => ({ [field]: { contains: q } }));
+  if (!canViewAll) where.ownerId = user.id;
+  if (q) where.OR = ["name", "code", "contactName", "phone", "email", ...(canViewAll ? ["taxNumber"] : [])].map((field) => ({ [field]: { contains: q } }));
   if (status) where.status = status;
   if (city) where.city = city;
   const category = searchParams.get("category");
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   if (!originAllowed(request)) return Response.json({ message: "İstek doğrulanamadı." }, { status: 403 });
   const user = await getModuleSession("customers");
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
+  if (user.role === "ACCOUNTING") return Response.json({ message: "Muhasebe rolü müşteri kayıtlarını görüntüleyebilir; kayıt ekleyemez." }, { status: 403 });
   const parsed = customerSchema.safeParse(await request.json());
   if (!parsed.success) return Response.json({ message: "Lütfen zorunlu alanları kontrol edin." }, { status: 400 });
   const data = parsed.data;

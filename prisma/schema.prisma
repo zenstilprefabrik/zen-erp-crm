@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
+  output   = "../src/generated/prisma-client"
 }
 
 datasource db {
@@ -37,6 +37,7 @@ model Tenant {
   purchaseRequestNotes     PurchaseRequestNote[]
   orderWorkflowEvents      OrderWorkflowEvent[]
   orderPayments            OrderPayment[]
+  accountingRecords        AccountingRecord[]
   productionTasks          ProductionTask[]
   emailSettings            TenantEmailSettings?
 
@@ -599,4 +600,31 @@ model SystemError {
 
   @@index([tenantId, module, createdAt])
   @@index([createdAt, status])
+}
+
+model AccountingRecord {
+  id               String   @id @default(cuid())
+  tenantId         String
+  recordType       String
+  title            String
+  counterpartyType String?
+  counterpartyName String?
+  direction        String
+  category         String?
+  amount           Float
+  recordDate       DateTime @default(now())
+  dueDate          DateTime?
+  method           String?
+  reference        String?
+  notes            String?
+  status           String   @default("OPEN")
+  reconciledAt     DateTime?
+  createdById      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, recordType, recordDate])
+  @@index([tenantId, recordType, dueDate, status])
+  @@index([tenantId, counterpartyType, counterpartyName])
 }

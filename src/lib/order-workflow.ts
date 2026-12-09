@@ -16,8 +16,8 @@ export const workflowLabels: Record<OrderWorkflowStage, string> = {
 
 const assignedRoles: Partial<Record<OrderWorkflowStage, string[]>> = {
   TEKNIK_OFIS: ["TECHNICAL_OFFICE"], MALIYET: ["COSTING"], MUHASEBE_AVANS: ["ACCOUNTING"], SATINALMA: ["PURCHASING"],
-  MALZEME_BEKLENIYOR: ["PURCHASING"], MALZEME_TESLIM: ["PURCHASING"], BETON_FOTO: ["SALES"], URETIM_SIRASI: ["PRODUCTION"],
-  URETIM: ["PRODUCTION", "PRODUCTION_WORKER"], KALITE_KONTROL: ["QUALITY"], MUHASEBE_KALAN: ["ACCOUNTING"], SATIS_SEVK: ["SALES"],
+  MALZEME_BEKLENIYOR: ["PURCHASING"], MALZEME_TESLIM: ["PURCHASING"], BETON_FOTO: ["SALES"], URETIM_SIRASI: ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER"],
+  URETIM: ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "PRODUCTION_WORKER"], KALITE_KONTROL: ["QUALITY"], MUHASEBE_KALAN: ["ACCOUNTING"], SATIS_SEVK: ["SALES"],
   SATIS_DUZELTME: ["SALES"], MONTAJ_HAZIRLIK: ["ASSEMBLY"], SEVK: ["SHIPPING"], MUSTERI_ARACI_BEKLENIYOR: ["SALES"],
   MUSTERI_ARACI_YUKLENDI: ["SHIPPING"], SAHA_MONTAJ: ["ASSEMBLY", "SITE_CHIEF", "PRODUCTION_WORKER"], SAHA_KALITE_KONTROL: ["QUALITY"],
 };
@@ -33,7 +33,12 @@ const transitions: Partial<Record<OrderWorkflowStage, OrderWorkflowStage[]>> = {
   SAHA_KALITE_KONTROL: ["TAMAMLANDI"], IADE_DUZELTME: ["TEKNIK_OFIS", "MALIYET", "MUHASEBE_AVANS", "SATINALMA"],
 };
 
-export function canActOnWorkflow(role: string, stage: OrderWorkflowStage) {
+export function productionUnitForTypes(productTypes: Array<string | null | undefined>) {
+  return productTypes.includes("PREFABRIC") ? "PRODUCTION_PREFABRIC" : "PRODUCTION_CONTAINER";
+}
+
+export function canActOnWorkflow(role: string, stage: OrderWorkflowStage, productTypes?: Array<string | null | undefined>) {
+  if (["URETIM_SIRASI", "URETIM"].includes(stage) && ["PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER"].includes(role)) return !productTypes?.length || role === productionUnitForTypes(productTypes);
   return role === "ADMIN" || role === "MANAGER" || role === "DEPARTMENT_MANAGER" || (assignedRoles[stage]?.includes(role) ?? false);
 }
 
@@ -42,6 +47,7 @@ export function workflowTargets(current: OrderWorkflowStage, orderType: string, 
 }
 
 export function nextWorkflowStage(current: OrderWorkflowStage, target: OrderWorkflowStage, orderType: string, freightResponsibility: string, returnStage?: OrderWorkflowStage | null, isPrefab = false) {
+  if (current === "MALZEME_TESLIM" && orderType === "S") return target === "MUHASEBE_KALAN";
   if (current === "MALZEME_TESLIM" && target === "BETON_FOTO") return isPrefab;
   if (current === "MALZEME_TESLIM" && target === "URETIM_SIRASI") return !isPrefab;
   if (current === "BETON_FOTO") return false;
@@ -52,17 +58,23 @@ export function nextWorkflowStage(current: OrderWorkflowStage, target: OrderWork
   return transitions[current]?.includes(target) ?? false;
 }
 
-export function workflowDepartmentForStage(stage: OrderWorkflowStage) { return assignedRoles[stage]?.[0] || "ADMIN"; }
+export function workflowDepartmentForStage(stage: OrderWorkflowStage, productionRole?: string) {
+  if (["URETIM_SIRASI", "URETIM"].includes(stage) && productionRole) return productionRole;
+  return assignedRoles[stage]?.[0] || "ADMIN";
+}
 
-export const prefabWorkItemCategories = ["Panel üretimi", "Makas üretimi", "Aşık üretimi", "Sıhhi Tesisat malzemeleri", "Elektrik Tesisat Malzemeleri", "Kaplamalar", "Yalıtımlar", "Diğer işler", "Toparlama kalemleri"] as const;
-export const productionTaskTemplates: Record<string, { department: string; tasks: string[] }> = {
-  PREFABRIC: { department: "PRODUCTION", tasks: [] },
-  CONTAINER: { department: "PRODUCTION", tasks: ["Şase imalatı", "Şase boyası", "Panel montajı", "Kapı montajı", "Pencere montajı", "Tavan montajı", "Tavan yalıtımı montajı", "Çatı kaplaması montajı", "Elektrik tesisatı", "Sıhhi tesisat", "Vitrifiye montajı", "Zemin kaplaması"] },
-  STEEL_HOUSE: { department: "PRODUCTION", tasks: ["Çelik taşıyıcı imalatı", "Taşıyıcı montajı", "Çatı imalatı", "Yalıtım uygulaması", "Elektrik tesisatı", "Sıhhi tesisat", "Kapı ve pencere montajı", "Kalite ön kontrolü"] },
-  CITY_FURNITURE: { department: "PRODUCTION", tasks: ["Kesim ve hazırlık", "Kaynak ve birleştirme", "Yüzey hazırlığı", "Boya ve kaplama", "Kalite ön kontrolü"] },
-  HEAVY_STEEL: { department: "PRODUCTION", tasks: ["Kesim ve hazırlık", "Kaynaklı imalat", "Taşıyıcı montajı", "Yüzey hazırlığı", "Boya ve kaplama", "Kalite ön kontrolü"] },
+export const productionWorkItemOptions: Record<string, string[]> = {
+  CONTAINER: ["Şase imalatı", "Şase boyası", "Panel montajı", "Kapı montajı", "Pencere montajı", "Tavan montajı", "Tavan yalıtımı montajı", "Çatı kaplaması montajı", "Elektrik tesisatı", "Sıhhi tesisat", "Vitrifiye montajı", "Zemin kaplaması"],
+  PREFABRIC: ["Panel üretimi", "Çatı makas üretimi", "Elektrik tesisat paketleme", "Kaplama malzemesi paketleme", "Sıhhi tesisat paketleme", "Büküm malzeme paketleme", "Vida vb. malzeme paketleme"],
+  STEEL_HOUSE: ["Karkas üretimi", "Elektrik tesisat paketleme", "Kaplama malzemesi paketleme", "Sıhhi tesisat paketleme", "Büküm malzeme paketleme", "Vida vb. malzeme paketleme"],
+  CITY_FURNITURE: ["Karkas işi", "Dış cephe kaplama", "Duvar yalıtımı", "İç cephe kaplama", "Dış cephe boyası", "İç cephe boyası", "Tavan boyası", "Saten alçı"],
+  HEAVY_STEEL: ["Kesim ve hazırlık", "Kaynaklı imalat", "Taşıyıcı montajı", "Yüzey hazırlığı", "Boya ve kaplama", "Kalite ön kontrolü"],
+  MATERIAL: ["Malzeme hazırlığı", "Paketleme", "Sevkiyata hazırlık"],
 };
-export const fieldTaskTemplates: Record<string, string[]> = {
-  PREFABRIC: ["Panel montajı", "Çatı montajı", "Çatı kaplaması", "Elektrik tesisatı", "Sıhhi tesisat", "Kapı montajı", "Pencere montajı", "Arakat montajı", "Merdiven montajı", "Asma tavan montajı", "Vitrifiye montajı", "İç boya", "Dış boya", "Zemin kaplaması", "Şap işi", "Mobilya işi"],
+export const assemblyWorkItemOptions: Record<string, string[]> = {
   CONTAINER: ["Konteynerlerin birleştirilmesi", "Çatı makaslarının montajı", "Çatı saclarının montajı", "Saçak ve mahya montajı", "Sahanlık montajı", "Merdiven montajı", "Sahanlık korkuluğu montajı", "İç birleşim elemanlarının montajı"],
+  PREFABRIC: ["Panel montajı", "Çatı montajı", "Çatı kaplaması", "Elektrik tesisatı", "Sıhhi tesisat", "Kapı montajı", "Pencere montajı", "Arakat montajı", "Merdiven montajı", "Asma tavan montajı", "Vitrifiye montajı", "İç boya", "Dış boya", "Zemin kaplaması", "Şap işi", "Mobilya işi"],
+  STEEL_HOUSE: ["Karkas montajı", "Elektrik tesisatı", "Sıhhi tesisat", "Kapı ve pencere montajı", "Kalite ön kontrolü"],
+  CITY_FURNITURE: ["Karkas işi", "Dış cephe kaplama", "Duvar yalıtımı", "İç cephe kaplama", "Dış cephe boyası", "İç cephe boyası", "Tavan boyası", "Saten alçı"],
+  HEAVY_STEEL: ["Kesim ve hazırlık", "Kaynak ve birleştirme", "Yüzey hazırlığı", "Boya ve kaplama", "Kalite ön kontrolü"],
 };

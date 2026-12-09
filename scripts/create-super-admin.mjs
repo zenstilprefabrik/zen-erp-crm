@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "../src/generated/prisma-client/index.js";
 import { hash } from "bcryptjs";
 import process from "node:process";
 
