@@ -1,12 +1,13 @@
 import { db } from "@/lib/db";
 import { getSession, isManager } from "@/lib/auth";
+import { productionOrderItemFilter } from "@/lib/order-workflow";
 
 export async function GET() {
   const user = await getSession();
   if (!user) return Response.json({ message: "Oturum açmanız gerekiyor." }, { status: 401 });
   if (!user.modules?.includes("production") && !user.modules?.includes("assembly") && !["ADMIN", "MANAGER"].includes(user.role)) return Response.json({ message: "Bu modüle erişiminiz yok." }, { status: 403 });
   const productionStaff = ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "PRODUCTION_WORKER"].includes(user.role);
-  const productionTypeFilter = user.role === "PRODUCTION_PREFABRIC" ? { items: { some: { productType: "PREFABRIC" } } } : user.role === "PRODUCTION_CONTAINER" ? { items: { some: { OR: [{ productType: { not: "PREFABRIC" } }, { productType: null }] } } } : {};
+  const productionTypeFilter = productionOrderItemFilter(user.role);
   const where = isManager(user.role) || user.role === "DEPARTMENT_MANAGER"
     ? { tenantId: user.tenantId, order: { status: { not: "IPTAL" } } }
     : productionStaff

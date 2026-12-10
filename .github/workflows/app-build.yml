@@ -1,0 +1,30 @@
+name: App build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: file:./ci.db
+      SESSION_SECRET: ci-only-secret-value-for-build-validation
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+      - name: Node.js hazırla
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Bağımlılıkları kur
+        run: npm ci
+      - name: Uygulamayı derle
+        run: npm run build

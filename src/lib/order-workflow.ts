@@ -37,6 +37,17 @@ export function productionUnitForTypes(productTypes: Array<string | null | undef
   return productTypes.includes("PREFABRIC") ? "PRODUCTION_PREFABRIC" : "PRODUCTION_CONTAINER";
 }
 
+export function productionOrderItemFilter(role: string) {
+  if (role === "PRODUCTION_PREFABRIC") return { items: { some: { productType: "PREFABRIC" } } };
+  if (role === "PRODUCTION_CONTAINER") return {
+    items: {
+      some: { OR: [{ productType: { not: "PREFABRIC" } }, { productType: null }] },
+      none: { productType: "PREFABRIC" },
+    },
+  };
+  return {};
+}
+
 export function canActOnWorkflow(role: string, stage: OrderWorkflowStage, productTypes?: Array<string | null | undefined>) {
   if (["URETIM_SIRASI", "URETIM"].includes(stage) && ["PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER"].includes(role)) return !productTypes?.length || role === productionUnitForTypes(productTypes);
   return role === "ADMIN" || role === "MANAGER" || role === "DEPARTMENT_MANAGER" || (assignedRoles[stage]?.includes(role) ?? false);

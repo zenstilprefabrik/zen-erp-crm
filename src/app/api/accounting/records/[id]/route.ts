@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getModuleSession, isManager } from "@/lib/auth";
 import { originAllowed } from "@/lib/http-security";
+import { accountingRecordToDto } from "@/lib/accounting-records";
 
 const schema = z.object({ status: z.enum(["SETTLED", "RECONCILED"]) });
 
@@ -19,5 +20,5 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (parsed.data.status === "SETTLED" && !["CURRENT_ACCOUNT", "INSTRUMENT", "PAYROLL_EXPENSE"].includes(record.recordType)) return Response.json({ message: "Bu kayıt kapatılamaz." }, { status: 409 });
   const updated = await db.accountingRecord.update({ where: { id }, data: parsed.data.status === "RECONCILED" ? { reconciledAt: new Date() } : { status: "SETTLED" } });
   await db.auditLog.create({ data: { tenantId: user.tenantId, userId: user.id, entity: "accounting-record", entityId: id, action: parsed.data.status, changes: JSON.stringify({ previousStatus: record.status, status: updated.status }) } });
-  return Response.json({ record: updated });
+  return Response.json({ record: accountingRecordToDto(updated) });
 }

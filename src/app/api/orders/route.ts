@@ -4,7 +4,7 @@ import { getModuleSession, getSession, isManager } from "@/lib/auth";
 import { parseTRDate } from "@/lib/dates";
 import { originAllowed } from "@/lib/http-security";
 import { removeSalesDocuments, storeSalesDocuments } from "@/lib/sales-document-files";
-import { canActOnWorkflow, orderWorkflowStages } from "@/lib/order-workflow";
+import { canActOnWorkflow, orderWorkflowStages, productionOrderItemFilter } from "@/lib/order-workflow";
 import { notifyWorkflowByEmail } from "@/lib/tenant-mail";
 
 const orderDocumentTypes = ["SOZLESME", "TEKNIK_OZELLIK", "DETAY_FORMU", "DWG", "DEKONT", "DIGER"] as const;
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   const isWorkflowRole = workflowStage ? canActOnWorkflow(user.role, workflowStage as typeof orderWorkflowStages[number]) : Boolean(roleStages[user.role]?.length);
   if (!user.modules?.includes("orders") && !isWorkflowRole && user.role !== "ADMIN" && user.role !== "MANAGER") return Response.json({ message: "Bu modüle erişiminiz yok." }, { status: 403 });
   const stageConstraint = workflowStage ? { workflowStage } : !user.modules?.includes("orders") && roleStages[user.role] ? { workflowStage: { in: roleStages[user.role] } } : {};
-  const productionItemFilter = user.role === "PRODUCTION_PREFABRIC" ? { items: { some: { productType: "PREFABRIC" } } } : user.role === "PRODUCTION_CONTAINER" ? { items: { some: { OR: [{ productType: { not: "PREFABRIC" } }, { productType: null }] } } } : {};
+  const productionItemFilter = productionOrderItemFilter(user.role);
   const visibility = isManager(user.role) || ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "PRODUCTION_WORKER", "DEPARTMENT_MANAGER"].includes(user.role) || (isWorkflowRole && user.role !== "SALES")
     ? { tenantId: user.tenantId }
     : { tenantId: user.tenantId, userId: user.id };
@@ -55,16 +55,16 @@ export async function GET(request: Request) {
     const orders = await db.salesOrder.findMany({ where, select: { id: true, userId: true, number: true, orderDate: true, dueDate: true, status: true, workflowStage: true, orderType: true, items: { select: { id: true, name: true, description: true, quantity: true, unit: true } }, production: { select: { id: true, number: true, status: true, plannedEndAt: true } } }, orderBy: { orderDate: "desc" }, take: 200 });
     return Response.json({ orders, total: orders.length }, { headers: { "Cache-Control": "private, no-store" } });
   }
-  const sensitiveOperations = ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "PRODUCTION_WORKER", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "TECHNICAL_OFFICE"].includes(user.role);
+  const canViewPayments = ["ADMIN", "MANAGER", "ACCOUNTING", "PURCHASING"].includes(user.role);
+  const sensitiveOperations = ["PRODUCTION", "PRODUCTION_PREFABRIC", "PRODUCTION_CONTAINER", "PRODUCTION_WORKER", "QUALITY", "ASSEMBLY", "SHIPPING", "SITE_CHIEF", "TECHNICAL_OFFICE", "PURCHASING"].includes(user.role);
   if (sensitiveOperations) {
     const [orders, total] = await Promise.all([
-      db.salesOrder.findMany({ where, select: { id: true, userId: true, number: true, orderDate: true, dueDate: true, status: true, workflowStage: true, orderType: true, freightResponsibility: true, notes: true, items: { select: { id: true, name: true, description: true, quantity: true, unit: true, productType: true, productSubtype: true, dimensions: true } }, documents: documentSummary, production: { select: { id: true, number: true, status: true, plannedEndAt: true } }, workflowEvents: { orderBy: { createdAt: "desc" }, take: 8, include: { actor: { select: { name: true } } } } }, orderBy: { orderDate: "desc" }, take: 200 }),
+      db.salesOrder.findMany({ where, select: { id: true, userId: true, number: true, orderDate: true, dueDate: true, status: true, workflowStage: true, orderType: true, freightResponsibility: true, notes: true, ...(canViewPayments && user.role === "PURCHASING" ? { amount: true, currency: true, customerAdvanceAmount: true, requiredAdvanceAmount: true, payments: { orderBy: { paidAt: "desc" }, include: { user: { select: { name: true } } } } } : {}), items: { select: { id: true, name: true, description: true, quantity: true, unit: true, productType: true, productSubtype: true, dimensions: true } }, documents: documentSummary, production: { select: { id: true, number: true, status: true, plannedEndAt: true } }, workflowEvents: { orderBy: { createdAt: "desc" }, take: 8, include: { actor: { select: { name: true } } } } }, orderBy: { orderDate: "desc" }, take: 200 }),
       db.salesOrder.count({ where }),
     ]);
     return Response.json({ orders, total }, { headers: { "Cache-Control": "private, no-store" } });
   }
   const canViewCosts = ["ADMIN", "MANAGER", "COSTING"].includes(user.role);
-  const canViewPayments = ["ADMIN", "MANAGER", "ACCOUNTING"].includes(user.role);
   const paymentInclude = canViewPayments ? { payments: { orderBy: { paidAt: "desc" as const }, include: { user: { select: { name: true } } } } } : {};
   const [orders, total] = await Promise.all([
     db.salesOrder.findMany({ where, include: { customer: { select: { id: true, name: true, code: true } }, user: { select: { name: true } }, items: canViewCosts ? true : { select: { id: true, name: true, description: true, quantity: true, unit: true, unitPrice: true, total: true, productType: true, productSubtype: true, dimensions: true } }, documents: documentSummary, offer: { select: { id: true, number: true } }, production: { select: { id: true, number: true, status: true, plannedEndAt: true } }, workflowEvents: { orderBy: { createdAt: "desc" }, take: 8, include: { actor: { select: { name: true } } } }, ...paymentInclude }, orderBy: { orderDate: "desc" }, take: 200 }),

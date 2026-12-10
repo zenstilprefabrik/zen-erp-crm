@@ -612,6 +612,7 @@ model AccountingRecord {
   direction        String
   category         String?
   amount           Float
+  amountCents      Int      @default(0)
   recordDate       DateTime @default(now())
   dueDate          DateTime?
   method           String?
